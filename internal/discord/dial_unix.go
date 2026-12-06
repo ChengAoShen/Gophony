@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package discord
 
 import (
 	"errors"
@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// dialDiscord opens the socket of the Discord app: discord-ipc-0 to -9 in
+// dial opens the socket of the Discord app: discord-ipc-0 to -9 in
 // the runtime or temporary folder, or in the Flatpak's or the Snap's.
-func dialDiscord() (io.ReadWriteCloser, error) {
+func dial() (io.ReadWriteCloser, error) {
 	var dirs []string
 	for _, env := range []string{"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"} {
 		if d := os.Getenv(env); d != "" {

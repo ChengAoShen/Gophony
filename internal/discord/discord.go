@@ -1,4 +1,9 @@
-package main
+// Package discord shows what is playing on the user's Discord profile
+// ("Listening to" the song, its artist, its cover, the time left), through
+// the Discord app's local socket, as Discord's Rich Presence does. Nothing
+// leaves the machine but to the Discord app the user runs; without it,
+// nothing happens.
+package discord
 
 import (
 	"encoding/binary"
@@ -12,25 +17,31 @@ import (
 	"time"
 )
 
-// Discord shows what is playing on the user's profile ("Listening to
-// Gophony": the song, its artist, its cover, the time left), through the
-// Discord app's local socket, as Discord's Rich Presence does. Nothing
-// leaves the machine but to the Discord app the user runs; without it,
-// nothing happens. Settings › Discord turns it off.
+const appName = "Gophony"
 
-// discordAppID is Gophony's application in Discord's developer portal:
+// Song is what plays, as the profile shows it.
+type Song struct {
+	// Key tells one play of a song from another.
+	Key                                    string
+	VideoID, Title, Artist, Album, Artwork string
+	Position, Duration                     float64 // seconds; Position as of now
+	Playing, Ad                            bool
+}
+
+// appID is Gophony's application in Discord's developer portal:
 // its name and logo are what Discord shows.
-const discordAppID = "1578983530917269567"
+const appID = "1578983530917269567"
 
 const (
-	discordHandshake = 0
-	discordFrame     = 1
-	discordClose     = 2
-	discordPing      = 3
-	discordPong      = 4
+	opHandshake = 0
+	opFrame     = 1
+	opClose     = 2
+	opPing      = 3
+	opPong      = 4
 )
 
-type discordPresence struct {
+// Presence is the profile's status, kept in step with the song.
+type Presence struct {
 	kick chan struct{}
 
 	mu   sync.Mutex
@@ -43,18 +54,20 @@ type discordPresence struct {
 	shownAt    time.Time
 }
 
-var discord = &discordPresence{kick: make(chan struct{}, 1)}
+// New is a presence that shows nothing yet.
+func New() *Presence { return &Presence{kick: make(chan struct{}, 1)} }
 
-// update asks for the presence to follow the player and the settings.
-func (d *discordPresence) update() {
+// Update asks for the presence to follow the song and the setting now.
+func (d *Presence) Update() {
 	select {
 	case d.kick <- struct{}{}:
 	default:
 	}
 }
 
-// run keeps the presence in step, from a goroutine of its own.
-func (d *discordPresence) run(p *Player) {
+// Run keeps the presence in step with now's song, while on, from a
+// goroutine of its own.
+func (d *Presence) Run(now func() (song Song, on bool)) {
 	retry := time.NewTicker(20 * time.Second)
 	defer retry.Stop()
 	var later <-chan time.Time
@@ -65,7 +78,7 @@ func (d *discordPresence) run(p *Player) {
 		case <-later:
 			later = nil
 		}
-		if wait := d.sync(p.Snapshot(), settings.Get().Discord); wait > 0 && later == nil {
+		if wait := d.sync(now()); wait > 0 && later == nil {
 			later = time.After(wait)
 		}
 	}
@@ -73,7 +86,7 @@ func (d *discordPresence) run(p *Player) {
 
 // sync shows snap, or nothing; it returns how long to wait before it can
 // send what changed, when Discord's limit holds it back.
-func (d *discordPresence) sync(snap Snapshot, on bool) time.Duration {
+func (d *Presence) sync(snap Song, on bool) time.Duration {
 	show := on && snap.Playing && !snap.Ad && snap.Title != ""
 	if !on {
 		d.disconnect()
@@ -81,8 +94,8 @@ func (d *discordPresence) sync(snap Snapshot, on bool) time.Duration {
 	}
 	key, start := "", int64(0)
 	if show {
-		key = snap.Key()
-		start = time.Now().UnixMilli() - int64(snap.Now()*1000)
+		key = snap.Key
+		start = time.Now().UnixMilli() - int64(snap.Position*1000)
 	}
 	d.mu.Lock()
 	same := key == d.shownKey && (key == "" || math.Abs(float64(start-d.shownStart)) < 2000)
@@ -102,14 +115,14 @@ func (d *discordPresence) sync(snap Snapshot, on bool) time.Duration {
 			return 0 // Discord isn't running; try again later
 		}
 	}
-	var activity any
+	var act any
 	if show {
-		activity = discordActivity(snap, start)
+		act = activity(snap, start)
 	}
-	if err := d.send(discordFrame, map[string]any{
+	if err := d.send(opFrame, map[string]any{
 		"cmd":   "SET_ACTIVITY",
 		"nonce": time.Now().Format(time.RFC3339Nano),
-		"args":  map[string]any{"pid": os.Getpid(), "activity": activity},
+		"args":  map[string]any{"pid": os.Getpid(), "activity": act},
 	}); err != nil {
 		d.disconnect()
 		return 0
@@ -120,9 +133,9 @@ func (d *discordPresence) sync(snap Snapshot, on bool) time.Duration {
 	return 0
 }
 
-// discordActivity is what the profile shows of snap: listening to the
+// activity is what the profile shows of snap: listening to the
 // song, by the artist, with its cover and the time it ends.
-func discordActivity(snap Snapshot, start int64) map[string]any {
+func activity(snap Song, start int64) map[string]any {
 	a := map[string]any{
 		"type":    2, // Listening
 		"details": clip(snap.Title, 128),
@@ -171,15 +184,15 @@ func clip(s string, n int) string {
 	return s[:n]
 }
 
-func (d *discordPresence) connected() bool {
+func (d *Presence) connected() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.conn != nil
 }
 
 // connect opens Discord's socket and says hello as Gophony.
-func (d *discordPresence) connect() error {
-	conn, err := dialDiscord()
+func (d *Presence) connect() error {
+	conn, err := dial()
 	if err != nil {
 		return err
 	}
@@ -187,13 +200,13 @@ func (d *discordPresence) connect() error {
 	d.conn = conn
 	d.shownKey, d.shownStart = "\x00none", 0
 	d.mu.Unlock()
-	if err := d.send(discordHandshake, map[string]any{"v": 1, "client_id": discordAppID}); err != nil {
+	if err := d.send(opHandshake, map[string]any{"v": 1, "client_id": appID}); err != nil {
 		d.disconnect()
 		return err
 	}
 	// The first answer is READY, or a close with the reason.
-	op, body, err := readDiscord(conn)
-	if err != nil || op == discordClose {
+	op, body, err := readFrame(conn)
+	if err != nil || op == opClose {
 		if err == nil {
 			err = errors.New(string(body))
 		}
@@ -206,10 +219,10 @@ func (d *discordPresence) connect() error {
 }
 
 // read answers Discord's pings and notices the socket closing.
-func (d *discordPresence) read(conn io.ReadWriteCloser) {
+func (d *Presence) read(conn io.ReadWriteCloser) {
 	for {
-		op, body, err := readDiscord(conn)
-		if err != nil || op == discordClose {
+		op, body, err := readFrame(conn)
+		if err != nil || op == opClose {
 			d.mu.Lock()
 			if d.conn == conn {
 				d.conn = nil
@@ -218,17 +231,17 @@ func (d *discordPresence) read(conn io.ReadWriteCloser) {
 			conn.Close()
 			return
 		}
-		if op == discordPing {
+		if op == opPing {
 			d.mu.Lock()
 			if d.conn == conn {
-				_ = writeDiscord(conn, discordPong, body)
+				_ = writeFrame(conn, opPong, body)
 			}
 			d.mu.Unlock()
 		}
 	}
 }
 
-func (d *discordPresence) disconnect() {
+func (d *Presence) disconnect() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.conn != nil {
@@ -238,7 +251,7 @@ func (d *discordPresence) disconnect() {
 	d.shownKey = ""
 }
 
-func (d *discordPresence) send(op uint32, v any) error {
+func (d *Presence) send(op uint32, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -248,11 +261,11 @@ func (d *discordPresence) send(op uint32, v any) error {
 	if d.conn == nil {
 		return errors.New("discord: not connected")
 	}
-	return writeDiscord(d.conn, op, b)
+	return writeFrame(d.conn, op, b)
 }
 
 // A frame is its opcode and its length, little-endian, then its JSON.
-func writeDiscord(w io.Writer, op uint32, body []byte) error {
+func writeFrame(w io.Writer, op uint32, body []byte) error {
 	buf := make([]byte, 8+len(body))
 	binary.LittleEndian.PutUint32(buf[0:], op)
 	binary.LittleEndian.PutUint32(buf[4:], uint32(len(body)))
@@ -261,7 +274,7 @@ func writeDiscord(w io.Writer, op uint32, body []byte) error {
 	return err
 }
 
-func readDiscord(r io.Reader) (uint32, []byte, error) {
+func readFrame(r io.Reader) (uint32, []byte, error) {
 	var head [8]byte
 	if _, err := io.ReadFull(r, head[:]); err != nil {
 		return 0, nil, err

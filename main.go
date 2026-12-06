@@ -63,10 +63,7 @@ func main() {
 	}
 	settings = config.Load(dir)
 	lyrics.UserAgent = appName + " " + appVersion + " (" + repoURL + ")"
-	// Discord follows the player: a new track, a pause, a seek.
-	go discord.run(player)
-	go lastfm.run(player)
-	player.OnChange(func(Change) { discord.update() })
+	startServices(player)
 	mygo.Bind(&Bridge{p: player})
 	mygo.App.SetMenu(appMenu())
 
@@ -375,7 +372,7 @@ var shownLang string
 
 func applySettings(s config.Settings) {
 	player.SetEQ(s)
-	discord.update()
+	presence.Update()
 	if mainWin == nil && mini == nil && tray == nil {
 		return
 	}

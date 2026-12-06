@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package discord
 
 import (
 	"encoding/json"
@@ -33,7 +33,7 @@ func TestDiscordPresence(t *testing.T) {
 		}
 		defer c.Close()
 		for {
-			op, body, err := readDiscord(c)
+			op, body, err := readFrame(c)
 			if err != nil {
 				return
 			}
@@ -41,8 +41,8 @@ func TestDiscordPresence(t *testing.T) {
 			json.Unmarshal(body, &m)
 			m["op"] = float64(op)
 			frames <- m
-			if op == discordHandshake {
-				writeDiscord(c, discordFrame, []byte(`{"cmd":"DISPATCH","evt":"READY"}`))
+			if op == opHandshake {
+				writeFrame(c, opFrame, []byte(`{"cmd":"DISPATCH","evt":"READY"}`))
 			}
 		}
 	}()
@@ -56,12 +56,12 @@ func TestDiscordPresence(t *testing.T) {
 		}
 	}
 
-	d := &discordPresence{kick: make(chan struct{}, 1)}
-	snap := Snapshot{TrackState: TrackState{VideoID: "abc", Title: "Neon Avenue", Artist: "The Night Gophers", Album: "Afterglow",
-		Artwork: "https://lh3.googleusercontent.com/x=w544", Playing: true, Position: 30, Duration: 200}, At: time.Now()}
+	d := New()
+	snap := Song{Key: "abc", VideoID: "abc", Title: "Neon Avenue", Artist: "The Night Gophers", Album: "Afterglow",
+		Artwork: "https://lh3.googleusercontent.com/x=w544", Playing: true, Position: 30, Duration: 200}
 	d.sync(snap, true)
 	hello := next()
-	if hello["op"] != float64(discordHandshake) || hello["client_id"] != discordAppID {
+	if hello["op"] != float64(opHandshake) || hello["client_id"] != appID {
 		t.Fatalf("handshake: %v", hello)
 	}
 	set := next()
