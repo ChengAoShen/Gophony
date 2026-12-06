@@ -270,11 +270,8 @@ func TestDesktopLyricsColor(t *testing.T) {
 	if got := settings.Get().LyricsColor; got != "pink" {
 		t.Fatalf("color %q", got)
 	}
-	if lyricsColor("pink", Snapshot{}) != ui.Hex("#FF8FA3") || lyricsColor("", Snapshot{}) != ui.RGB(255, 255, 255) {
+	// A color from before, which is gone (as "song"), shows white.
+	if lyricsColor("pink") != ui.Hex("#FF8FA3") || lyricsColor("song") != ui.RGB(255, 255, 255) {
 		t.Fatal("colors")
-	}
-	seeded := Snapshot{HasSeed: true, ArtSeed: [3]uint8{30, 90, 200}}
-	if lyricsColor("song", seeded) == lyricsColor("song", Snapshot{}) {
-		t.Fatal("the song color ignores the cover")
 	}
 }

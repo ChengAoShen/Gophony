@@ -123,6 +123,23 @@ func ready() {
 	})
 }
 
+// windowMenu is the Window menu, with Close Window (⌘W) on macOS too,
+// where the default Window menu leaves it to a File menu Gophony has not:
+// the main window then hides, as its close button does.
+func windowMenu() *mygo.MenuItem {
+	if !isMac {
+		return &mygo.MenuItem{Role: mygo.RoleWindowMenu}
+	}
+	return &mygo.MenuItem{Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{
+		{Role: mygo.RoleMinimize},
+		{Role: mygo.RoleZoom},
+		mygo.Separator(),
+		{Role: mygo.RoleClose},
+		mygo.Separator(),
+		{Role: mygo.RoleFront},
+	}}
+}
+
 func preloadScript() string {
 	var b strings.Builder
 	b.WriteString("(() => {\n")
@@ -470,7 +487,7 @@ func appMenu() *mygo.Menu {
 			{Label: tr("menu.signin_dots"), Click: do(signIn)},
 			{Label: tr("settings.sign_out"), Click: do(signOut)},
 		}},
-		&mygo.MenuItem{Role: mygo.RoleWindowMenu},
+		windowMenu(),
 		&mygo.MenuItem{Label: tr("menu.help"), Submenu: []*mygo.MenuItem{
 			{Label: tr("menu.on_github"), Click: do(func() { go mygo.Shell.OpenExternal(repoURL) })},
 			{Label: tr("menu.report"), Click: do(func() { go mygo.Shell.OpenExternal(repoURL + "/issues/new") })},

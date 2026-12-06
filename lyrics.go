@@ -33,17 +33,29 @@ var errNoLyrics = errors.New("no lyrics for this track")
 // fetchLyrics finds the track's lyrics: synced ones from LRCLIB, an open
 // database of lyrics, which gets the track's title, artist, album and
 // length and nothing else; or else YouTube Music's own, which are plain.
+//
+// LRCLIB often has several versions of a song's lyrics: for a song titled
+// in Chinese, Japanese or Korean, some are romanized (pinyin, romaji),
+// which are taken only when there is nothing in the song's own script.
 func fetchLyrics(ctx context.Context, api *API, s TrackState) (*Lyrics, error) {
-	if l, err := lrclib(ctx, s); err == nil && l.Synced {
+	if l, err := lrclib(ctx, s, true); err == nil && l.Synced {
 		return l, nil
 	}
 	if l, err := ytmLyrics(ctx, api, s.VideoID); err == nil {
 		return l, nil
 	}
-	if l, err := lrclib(ctx, s); err == nil {
+	if l, err := lrclib(ctx, s, false); err == nil {
 		return l, nil
 	}
 	return nil, errNoLyrics
+}
+
+// romanized reports whether rec's lyrics are the song's in Latin letters:
+// the song is titled or sung by a name in Chinese, Japanese or Korean, and
+// its lyrics have none of their letters.
+func (rec lrcRecord) romanized(s TrackState) bool {
+	text := rec.SyncedLyrics + rec.PlainLyrics
+	return strings.TrimSpace(text) != "" && hasCJK(s.Title+s.Artist) && !hasCJK(text)
 }
 
 var lyricsClient = &http.Client{Timeout: 8 * time.Second}
@@ -57,7 +69,9 @@ type lrcRecord struct {
 	SyncedLyrics string  `json:"syncedLyrics"`
 }
 
-func lrclib(ctx context.Context, s TrackState) (*Lyrics, error) {
+// lrclib finds the track's lyrics on LRCLIB; with original, none that are
+// romanized.
+func lrclib(ctx context.Context, s TrackState, original bool) (*Lyrics, error) {
 	if s.Title == "" || s.Artist == "" {
 		return nil, errNoLyrics
 	}
@@ -71,7 +85,7 @@ func lrclib(ctx context.Context, s TrackState) (*Lyrics, error) {
 	}
 	var rec lrcRecord
 	err := getJSON(ctx, "https://lrclib.net/api/get?"+q.Encode(), &rec)
-	if err != nil || (rec.SyncedLyrics == "" && rec.PlainLyrics == "") {
+	if err != nil || (rec.SyncedLyrics == "" && rec.PlainLyrics == "") || original && rec.romanized(s) {
 		// Search, for a title spelled a little differently, and take the
 		// closest in length.
 		var recs []lrcRecord
@@ -85,6 +99,9 @@ func lrclib(ctx context.Context, s TrackState) (*Lyrics, error) {
 				continue
 			}
 			if s.Duration > 0 && math.Abs(r.Duration-s.Duration) > 4 {
+				continue
+			}
+			if original && r.romanized(s) {
 				continue
 			}
 			if best < 0 || (r.SyncedLyrics != "" && recs[best].SyncedLyrics == "") {

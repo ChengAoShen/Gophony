@@ -38,7 +38,7 @@ type Settings struct {
 	LastfmSecret string `json:"lastfmSecret,omitempty"`
 
 	// LyricsColor is the color of the desktop lyrics: one of
-	// lyricsColors' IDs, "song" for the cover's.
+	// lyricsColors' IDs.
 	LyricsColor string `json:"lyricsColor,omitempty"`
 
 	// Appearance is "system", "light" or "dark".

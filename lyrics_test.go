@@ -109,3 +109,22 @@ func TestLyricsScrollAndResume(t *testing.T) {
 		t.Fatalf("the lyrics did not go back after the user stopped: %v from base", d)
 	}
 }
+
+// For a song in Chinese, romanized lyrics are passed over while ones in
+// its own script are there; a song in English keeps its lyrics.
+func TestRomanizedLyrics(t *testing.T) {
+	zh := TrackState{Title: "晴天", Artist: "周杰伦"}
+	pinyin := lrcRecord{SyncedLyrics: "[00:39.66] sui ji yi yi zhi huang dao xian zai"}
+	hanzi := lrcRecord{SyncedLyrics: "[00:39.66] 隨記憶一直晃到現在"}
+	if !pinyin.romanized(zh) || hanzi.romanized(zh) {
+		t.Fatal("Chinese song")
+	}
+	en := TrackState{Title: "Never Gonna Give You Up", Artist: "Rick Astley"}
+	if (lrcRecord{SyncedLyrics: "[00:18.00] We're no strangers to love"}).romanized(en) {
+		t.Fatal("English song")
+	}
+	// A Chinese artist's song with a Latin title, by a Chinese name.
+	if !(lrcRecord{PlainLyrics: "wo ai ni"}).romanized(TrackState{Title: "Love", Artist: "林俊杰"}) {
+		t.Fatal("Latin title, Chinese artist")
+	}
+}
