@@ -1,8 +1,9 @@
 name: CI
 
 # Every push and pull request runs the checks. Push a tag such as v0.1.0 to
-# also build every platform and attach the apps to a draft release, which
-# you review and publish; run it by hand to build without releasing.
+# also build every platform, attach the apps to a release and publish it
+# once all of them are there (if one fails, the release stays a draft); run
+# it by hand to build without releasing.
 on:
   push:
     branches: ["main"]
@@ -133,3 +134,13 @@ jobs:
             build/**/*.deb
             build/**/*.rpm
             build/**/*.tar.gz
+
+  publish:
+    needs: [draft-release, build]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
