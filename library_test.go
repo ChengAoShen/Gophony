@@ -23,8 +23,8 @@ func TestSongMenu(t *testing.T) {
 	a.lib.mine = []ytm.PlaylistOption{{Title: "Chill", ID: "PL1"}}
 	song := ytm.Item{Title: "Row Song", Subtitle: "Artist", VideoID: "abc", SetVideoID: "S1", AlbumID: "MPREx", Columns: []string{"Artist"}}
 	a.pages["browse:VLPLmine:"] = &pageLoad{page: &ytm.Page{
-		Header: &ytm.Header{Title: "Mine", PlaylistID: "PLmine", Editable: true},
-		Sections:   []ytm.Section{{Kind: ytm.SectionList, Items: []ytm.Item{song}}},
+		Header:   &ytm.Header{Title: "Mine", PlaylistID: "PLmine", Editable: true},
+		Sections: []ytm.Section{{Kind: ytm.SectionList, Items: []ytm.Item{song}}},
 	}}
 	a.router.Push("/browse/VLPLmine")
 	tt := ui.NewTester(a.view, 1100, 700)
@@ -91,8 +91,8 @@ func TestDragToReorder(t *testing.T) {
 		items = append(items, ytm.Item{Title: "Song " + n, VideoID: "v" + n, SetVideoID: "s" + n, Columns: []string{"Artist"}})
 	}
 	a.pages["browse:VLPLmine:"] = &pageLoad{page: &ytm.Page{
-		Header: &ytm.Header{Title: "Mine", PlaylistID: "PLmine", Editable: true},
-		Sections:   []ytm.Section{{Kind: ytm.SectionList, Items: items}},
+		Header:   &ytm.Header{Title: "Mine", PlaylistID: "PLmine", Editable: true},
+		Sections: []ytm.Section{{Kind: ytm.SectionList, Items: items}},
 	}}
 	a.router.Push("/browse/VLPLmine")
 	tt := ui.NewTester(a.view, 1100, 900)
