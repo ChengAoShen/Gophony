@@ -85,9 +85,9 @@ func TestLyricsVersionPicker(t *testing.T) {
 	}
 }
 
-// The Comments button beside the lyrics' menu opens the song's comments in
-// a column beside the lyrics, which stay; a comment's replies open under
-// it, and Close puts the column away.
+// The Comments button beside the lyrics' menu shows the song's comments in
+// the lyrics' place; a comment's replies open under it, and Close brings
+// the lyrics back.
 func TestNowPlayingComments(t *testing.T) {
 	a, tt := nowPlayingApp(t)
 	a.comments = &commentsState{video: "abc", count: "1,234 Comments", replies: map[string]*repliesState{}, items: []Comment{

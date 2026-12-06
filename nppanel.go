@@ -9,8 +9,7 @@ import (
 )
 
 // Above Now Playing's lyrics: the version of them shown, and the button
-// that opens the song's comments in a column of their own beside the
-// lyrics, which make room for it rather than go under it.
+// that shows the song's comments in their place, until closed.
 
 // lyricsVersionBar is the menu of the lyrics' versions and the comments'
 // button, on the right above the lyrics.
@@ -28,13 +27,13 @@ func (a *nativeApp) lyricsVersionBar(c *ui.Context, s *scheme, snap Snapshot) {
 	})
 }
 
-// commentsColumn is the song's comments beside the lyrics: their count,
-// the button that closes them, and the list.
+// commentsColumn is the song's comments in the lyrics' place: their count,
+// the button that brings the lyrics back, and the list.
 func (a *nativeApp) commentsColumn(c *ui.Context, s *scheme, snap Snapshot) {
-	col := ui.Column(c.Key("np-comments")).Width(420).Shrink(1).MinWidth(300).
+	col := ui.Column(c.Key("np-comments")).Grow(1).MinWidth(0).
 		Radius(shapePane).Background(s.OnSurface.Alpha(0.06)).Border(1, s.OnSurface.Alpha(0.08)).Clip()
 	t := col.AnimateTo("open", 1, motionPanel)
-	col.Opacity(t).Translate(24*(1-t), 0)
+	col.Opacity(t).Translate(0, 16*(1-t))
 	col.Children(func() {
 		title := tr("np.comments")
 		if cs := a.comments; cs != nil && cs.video == snap.VideoID && cs.count != "" {

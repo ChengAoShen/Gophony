@@ -196,13 +196,15 @@ func (a *nativeApp) nowPlayingBody(c *ui.Context, s *scheme) {
 					})
 					a.nowPlayingTitle(c, s, snap)
 				})
-				// The lyrics, with the version shown above them.
-				ui.Column(c.Key("np-lyrics")).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					a.lyricsVersionBar(c, s, snap)
-					a.lyricsView(c, s, snap, &a.npLyrics, lyricsLarge)
-				})
+				// The lyrics, with the version shown above them; or, in
+				// their place, the comments.
 				if a.npComments {
 					a.commentsColumn(c, s, snap)
+				} else {
+					ui.Column(c.Key("np-lyrics")).Grow(1).MinWidth(0).Gap(4).Children(func() {
+						a.lyricsVersionBar(c, s, snap)
+						a.lyricsView(c, s, snap, &a.npLyrics, lyricsLarge)
+					})
 				}
 			}
 		})
