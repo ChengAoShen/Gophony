@@ -9,7 +9,6 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 
-	_ "golang.org/x/image/webp"
 	"io"
 	"log"
 	"math"
@@ -17,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	_ "golang.org/x/image/webp"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"

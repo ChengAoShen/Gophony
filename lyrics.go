@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gophony/internal/i18n"
 	"math"
 	"net/http"
 	"net/url"
@@ -66,7 +67,7 @@ func fetchLyrics(ctx context.Context, api *API, s TrackState) (*Lyrics, error) {
 // it is Chinese, Japanese or Korean, else in Chinese for a track named in
 // those scripts, are the artist's own.
 func lyricsTracks(ctx context.Context, api *API, s TrackState) []TrackState {
-	hl := currentLang()
+	hl := i18n.Current()
 	if !strings.HasPrefix(hl, "zh") && hl != "ja" && hl != "ko" {
 		if !hasCJK(s.Title + s.Artist) {
 			return []TrackState{s}

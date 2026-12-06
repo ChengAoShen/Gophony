@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	xdraw "golang.org/x/image/draw"
+	"gophony/internal/i18n"
 	"image"
 	"image/png"
 	"math"
@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	xdraw "golang.org/x/image/draw"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -1699,8 +1701,8 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 						if curLang == "" {
 							curLang = "auto"
 						}
-						opts := make([]option, 0, len(languages))
-						for _, l := range languages {
+						opts := make([]option, 0, len(i18n.Languages))
+						for _, l := range i18n.Languages {
 							label := l.Name
 							if l.ID == "auto" {
 								label = tr("settings.lang_auto")

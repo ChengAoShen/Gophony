@@ -8,6 +8,7 @@ package main
 
 import (
 	_ "embed"
+	"gophony/internal/i18n"
 	"log"
 	"net/url"
 	"runtime"
@@ -370,7 +371,7 @@ func applySettings(s Settings) {
 	if mainWin == nil && mini == nil && tray == nil {
 		return
 	}
-	if l := currentLang(); l != shownLang {
+	if l := i18n.Current(); l != shownLang {
 		first := shownLang == ""
 		shownLang = l
 		// The pages came in the old language: fetch them again.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gophony/internal/i18n"
 	"regexp"
 	"strings"
 
@@ -111,7 +112,7 @@ type API struct {
 }
 
 func (a *API) call(ctx context.Context, endpoint string, body map[string]any) (map[string]any, error) {
-	return a.callIn(ctx, endpoint, body, currentLang())
+	return a.callIn(ctx, endpoint, body, i18n.Current())
 }
 
 // callIn calls endpoint with the answer in the language hl.
