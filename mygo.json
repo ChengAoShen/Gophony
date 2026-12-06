@@ -1,0 +1,15 @@
+{
+  "name": "Gophony",
+  "slug": "gophony",
+  "identifier": "io.github.chengaoshen.gophony",
+  "version": "0.1.0",
+  "license": "MIT",
+  "icon": "resources/icon.png",
+  "out": "build",
+  "linux": {
+    "comment": "A native desktop app for YouTube Music",
+    "categories": ["AudioVideo", "Audio", "Player"],
+    "command": "gophony"
+  },
+  "resourcesExclude": ["icon-source.jpg"]
+}

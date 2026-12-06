@@ -1,0 +1,119 @@
+/* Gophony: small touches that make the web player feel like an app. */
+
+/* Text the user does not mean to select stays unselected on a drag. */
+html.gophony ytmusic-player-bar,
+html.gophony ytmusic-nav-bar,
+html.gophony ytmusic-guide-renderer {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Slim, quiet scroll bars, as native lists have. */
+html.gophony ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+html.gophony ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+html.gophony ::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.32); }
+html.gophony ::-webkit-scrollbar-corner { background: transparent; }
+
+/* Prompts to install the mobile app, which make no sense in a desktop app. */
+html.gophony ytmusic-mealbar-promo-renderer,
+html.gophony ytmusic-app-install-promo-renderer { display: none !important; }
+
+/* Pure MV theater mode when embedded inside Gophony's native Now Playing view:
+   hide all YouTube Music chrome so only the crisp 16:9 video fills the frame. */
+html.gophony-video,
+html.gophony-video body {
+  overflow: hidden !important;
+  background: #000 !important;
+}
+html.gophony-video ytmusic-nav-bar,
+html.gophony-video ytmusic-guide-renderer,
+html.gophony-video ytmusic-player-bar,
+html.gophony-video #side-panel,
+html.gophony-video #av-id,
+html.gophony-video .ytp-chrome-top,
+html.gophony-video .ytp-chrome-bottom,
+html.gophony-video .ytp-gradient-top,
+html.gophony-video .ytp-gradient-bottom,
+html.gophony-video .ytp-watermark,
+html.gophony-video .ytp-pause-overlay,
+html.gophony-video .player-controls-overlay {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* The player page sits below the nav bar and beside the guide, and has a
+   transform: that makes it, not the window, what its position: fixed
+   children fill, so the video came out shifted and cut off. Pin it, and
+   everything between it and the video, to the window. */
+html.gophony-video ytmusic-player-page {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  transform: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: #000 !important;
+  z-index: 9999 !important;
+}
+html.gophony-video #main-panel,
+html.gophony-video #player-container,
+html.gophony-video ytmusic-player#player,
+html.gophony-video #song-video,
+html.gophony-video .player-wrapper {
+  transform: none !important;
+}
+/* The page closes its player page now and then (back to Home, or into
+   its mini player), hiding it: then Home's chips and shelves showed in the
+   stage instead of the video. Whatever state the page is in, the player
+   shows and the rest of the page does not. */
+html.gophony-video ytmusic-player-page,
+html.gophony-video #main-panel,
+html.gophony-video #player-container,
+html.gophony-video ytmusic-player#player,
+html.gophony-video #song-video,
+html.gophony-video #movie_player,
+html.gophony-video #movie_player video {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+html.gophony-video ytmusic-app-layout > #content,
+html.gophony-video ytmusic-app-layout > ytmusic-content-update-chip,
+html.gophony-video ytmusic-app-layout > #nav-bar-background,
+html.gophony-video ytmusic-app-layout > #nav-bar-divider,
+html.gophony-video ytmusic-app-layout > #mini-guide,
+html.gophony-video ytmusic-app-layout > #mini-guide-background,
+html.gophony-video ytmusic-app-layout > #player-bar-background,
+html.gophony-video ytmusic-app-layout > ytmusic-network-status-banner {
+  visibility: hidden !important;
+}
+html.gophony-video #main-panel,
+html.gophony-video #player-container,
+html.gophony-video ytmusic-player#player,
+html.gophony-video #song-video,
+html.gophony-video #movie_player {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  z-index: 9999 !important;
+}
+html.gophony-video #movie_player .html5-video-container,
+html.gophony-video #movie_player video {
+  width: 100vw !important;
+  height: 100vh !important;
+  left: 0 !important;
+  top: 0 !important;
+  object-fit: contain !important;
+}

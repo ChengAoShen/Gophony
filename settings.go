@@ -1,0 +1,126 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/egoist/mygo"
+)
+
+// Settings are the user's preferences, kept as JSON in the app's data
+// directory.
+type Settings struct {
+	// CloseToTray hides the main window on close, so music keeps playing.
+	CloseToTray bool `json:"closeToTray"`
+	// Notifications show the new track when it starts while the main
+	// window is in the background.
+	Notifications bool `json:"notifications"`
+	// TrayTitle shows the playing track next to the menu bar icon (macOS).
+	TrayTitle bool `json:"trayTitle"`
+	// GlobalShortcuts registers the system-wide playback shortcuts.
+	GlobalShortcuts bool `json:"globalShortcuts"`
+	// MiniPlayerOnTop keeps the mini player above other windows.
+	MiniPlayerOnTop bool `json:"miniPlayerOnTop"`
+	// Discord shows what is playing on the user's Discord profile.
+	Discord bool `json:"discord"`
+
+	// Appearance is "system", "light" or "dark".
+	Appearance string `json:"appearance"`
+	// Language is "auto", "en", "zh-CN", "zh-TW", "ja" or "ko".
+	Language string `json:"language"`
+
+	// The equalizer: on or off, the preset chosen ("custom" once a band is
+	// moved), the gain of each of its ten bands and the preamp, in dB.
+	EQEnabled bool        `json:"eqEnabled"`
+	EQPreset  string      `json:"eqPreset"`
+	EQGains   [10]float64 `json:"eqGains"`
+	EQPreamp  float64     `json:"eqPreamp"`
+}
+
+func defaultSettings() Settings {
+	return Settings{
+		CloseToTray:     true,
+		Notifications:   true,
+		TrayTitle:       false,
+		GlobalShortcuts: true,
+		MiniPlayerOnTop: true,
+		Discord:         true,
+		Appearance:      "system",
+		Language:        "auto",
+		EQPreset:        "flat",
+	}
+}
+
+type settingsStore struct {
+	mu        sync.Mutex
+	path      string
+	s         Settings
+	saveTimer *time.Timer
+	dirty     bool
+}
+
+func loadSettings() *settingsStore {
+	st := &settingsStore{s: defaultSettings()}
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		log.Println("settings:", err)
+		return st
+	}
+	st.path = filepath.Join(dir, "settings.json")
+	if data, err := os.ReadFile(st.path); err == nil {
+		if err := json.Unmarshal(data, &st.s); err != nil {
+			log.Println("settings:", err)
+		}
+	}
+	return st
+}
+
+func (st *settingsStore) Get() Settings {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.s
+}
+
+// Change applies fn to the settings and schedules a debounced save so
+// rapid changes (such as dragging equalizer bands) never block the UI.
+func (st *settingsStore) Change(fn func(*Settings)) Settings {
+	st.mu.Lock()
+	fn(&st.s)
+	s := st.s
+	if st.path != "" {
+		st.dirty = true
+		if st.saveTimer != nil {
+			st.saveTimer.Stop()
+		}
+		st.saveTimer = time.AfterFunc(250*time.Millisecond, st.Flush)
+	}
+	st.mu.Unlock()
+	return s
+}
+
+// Flush writes any pending settings changes to disk immediately.
+func (st *settingsStore) Flush() {
+	st.mu.Lock()
+	if !st.dirty || st.path == "" {
+		st.mu.Unlock()
+		return
+	}
+	if st.saveTimer != nil {
+		st.saveTimer.Stop()
+		st.saveTimer = nil
+	}
+	s := st.s
+	path := st.path
+	st.dirty = false
+	st.mu.Unlock()
+
+	data, _ := json.MarshalIndent(s, "", "  ")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err == nil {
+		_ = os.Rename(tmp, path)
+	}
+}
