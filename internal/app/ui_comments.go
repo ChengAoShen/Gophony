@@ -4,6 +4,8 @@ import (
 	"context"
 	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
+	"log"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -49,7 +51,114 @@ func (a *nativeApp) commentsColumn(c *ui.Context, s *scheme, snap Snapshot) {
 		})
 		ui.Box(c).Height(1).Background(s.OnSurface.Alpha(0.08))
 		a.commentsView(c, s, snap)
+		a.commentComposer(c, s, snap)
 	})
+}
+
+// commentComposer is the box at the foot of the comments where the user
+// writes a comment, or a reply to the one they chose; signed out, the way
+// to sign in.
+func (a *nativeApp) commentComposer(c *ui.Context, s *scheme, snap Snapshot) {
+	cs := a.comments
+	if cs == nil || cs.video != snap.VideoID || cs.loading && len(cs.items) == 0 || cs.err != nil {
+		return
+	}
+	if cs.postParams == "" {
+		if !cs.signInToPost {
+			return // comments the user cannot add to
+		}
+		ui.Box(c).Height(1).Background(s.OnSurface.Alpha(0.08))
+		ui.Row(c).Padding(10, 14, 12, 18).Gap(12).AlignItems(ui.Center).Children(func() {
+			text(c, tr("np.sign_in_to_comment"), bodyMedium, s.OnSurfaceVariant).Grow(1).MinWidth(0)
+			if textButton(c, s, tr("nav.signin")).Clicked() {
+				signIn()
+			}
+		})
+		return
+	}
+	ui.Box(c).Height(1).Background(s.OnSurface.Alpha(0.08))
+	ui.Column(c).Padding(8, 12, 12, 12).Gap(6).Children(func() {
+		if rt := cs.replyTo; rt != nil {
+			ui.Row(c).PaddingX(6).Gap(4).AlignItems(ui.Center).Children(func() {
+				text(c, trf("np.replying_to", rt.author), labelMedium, s.OnSurfaceVariant).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+				if dockIconButton(c, s, iconClose, tr("np.cancel_reply"), false, 24, 14).Clicked() {
+					cs.replyTo = nil
+				}
+			})
+		}
+		if cs.postFailed {
+			text(c, tr("np.comment_failed"), labelMedium, s.Primary).PaddingX(6)
+		}
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			box := ui.Row(c).Grow(1).MinWidth(0).Height(40).Padding(0, 14).Radius(shapeFull).AlignItems(ui.Center).
+				Background(s.OnSurface.Alpha(0.08))
+			box.Children(func() {
+				placeholder := tr("np.add_comment")
+				if cs.replyTo != nil {
+					placeholder = tr("np.add_reply")
+				}
+				in := ui.TextInputBase(c.Key("comment-draft"), &cs.draft).Grow(1).MinWidth(0).Placeholder(placeholder).
+					PlaceholderColor(s.OnSurfaceVariant).TextColor(s.OnSurface).FontSize(bodyMedium.size).Label(placeholder).
+					Disabled(cs.posting)
+				if in.Submitted() {
+					a.postComment(cs)
+				}
+			})
+			if cs.posting {
+				ui.Box(c).Size(36, 36).Center().Children(func() { ui.Spinner(c).Size(18, 18).TextColor(s.Primary) })
+			} else if dockIconButton(c, s, iconSend, tr("np.post_comment"), strings.TrimSpace(cs.draft) != "", 36, 20).
+				Disabled(strings.TrimSpace(cs.draft) == "").Clicked() {
+				a.postComment(cs)
+			}
+		})
+	})
+}
+
+// postComment posts what the user typed, as a comment or the reply they
+// chose, and shows it once YouTube took it: a comment first in the list,
+// a reply under its thread.
+func (a *nativeApp) postComment(cs *commentsState) {
+	words := strings.TrimSpace(cs.draft)
+	if words == "" || cs.posting {
+		return
+	}
+	rt := cs.replyTo
+	cs.posting, cs.postFailed = true, false
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		var cm ytm.Comment
+		var err error
+		if rt != nil {
+			cm, err = a.api.PostReply(ctx, rt.params, words)
+		} else {
+			cm, err = a.api.PostComment(ctx, cs.postParams, words)
+		}
+		a.update(func() {
+			cs.posting = false
+			if err != nil {
+				log.Println("comments: post:", err)
+				cs.postFailed = true
+				return
+			}
+			if cm.Text == "" {
+				// Posted, in a shape not read: show what was typed.
+				cm = ytm.Comment{Text: words, Author: a.account.Name, Avatar: a.account.Photo, Published: tr("np.just_now")}
+			}
+			cs.draft, cs.replyTo = "", nil
+			if rt == nil {
+				cs.items = append([]ytm.Comment{cm}, cs.items...)
+				cs.list.ScrollTo(0, ui.Start)
+				return
+			}
+			rs := cs.replies[rt.thread]
+			if rs == nil {
+				rs = &repliesState{}
+				cs.replies[rt.thread] = rs
+			}
+			rs.items = append(rs.items, cm)
+		})
+	}()
 }
 
 // lyricsVersionButton opens the menu of l's versions.
@@ -156,6 +265,23 @@ type commentsState struct {
 	err     error
 	list    ui.ListState
 	replies map[string]*repliesState // by comment
+
+	// Posting, signed in: the params of a comment, the words typed, the
+	// comment they reply to (nil for a comment of the user's own), and
+	// whether they are on their way.
+	postParams   string
+	signInToPost bool
+	draft        string
+	replyTo      *replyTarget
+	posting      bool
+	postFailed   bool
+}
+
+// replyTarget is the comment a reply answers, and the thread it goes in.
+type replyTarget struct {
+	thread string // the top comment's ID
+	author string
+	params string
 }
 
 // repliesState is the replies to a comment, shown under it once opened.
@@ -204,6 +330,7 @@ func (a *nativeApp) commentsFor(video string) *commentsState {
 				return
 			}
 			cs.count, cs.items, cs.next = page.Count, page.Comments, page.Next
+			cs.postParams, cs.signInToPost = page.PostParams, page.SignInToPost
 		})
 	}()
 	return cs
@@ -380,6 +507,15 @@ func (a *nativeApp) commentRow(c *ui.Context, s *scheme, cs *commentsState, r co
 						hb.Tooltip(cm.HeartedBy)
 					}
 					hb.Children(func() { ui.Icon(c, iconHeartOn).Size(15, 15).TextColor(s.Primary) })
+				}
+				if cm.ReplyParams != "" {
+					if textButton(c, s, tr("np.reply")).Clicked() {
+						thread := cm.ID
+						if r.kind == commentReply {
+							thread = r.parent
+						}
+						cs.replyTo = &replyTarget{thread: thread, author: cm.Author, params: cm.ReplyParams}
+					}
 				}
 				if r.kind == commentTop && cm.Replies != "" {
 					rs := cs.replies[cm.ID]

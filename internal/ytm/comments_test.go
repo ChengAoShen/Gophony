@@ -53,3 +53,54 @@ func TestCommentsToken(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Signed out, the comment box asks to sign in, and nothing can be posted.
+func TestCommentsSignedOutCannotPost(t *testing.T) {
+	p := parseComments(loadJSON(t, "testdata/comments.json"))
+	if p.PostParams != "" || !p.SignInToPost {
+		t.Fatalf("post params %q, sign in %v", p.PostParams, p.SignInToPost)
+	}
+	for _, c := range p.Comments {
+		if c.ReplyParams != "" {
+			t.Fatalf("reply params signed out: %+v", c)
+		}
+	}
+}
+
+// Signed in, the comment box and each comment's Reply carry what posts:
+// the header's createCommentEndpoint, the toolbar's reply dialog.
+func TestCommentsSignedInPostParams(t *testing.T) {
+	res := mustJSON(t, `{
+		"onResponseReceivedEndpoints": [{"reloadContinuationItemsCommand": {"continuationItems": [
+			{"commentsHeaderRenderer": {"countText": {"runs": [{"text": "3 Comments"}]},
+				"createRenderer": {"commentSimpleboxRenderer": {"submitButton": {"buttonRenderer": {"serviceEndpoint": {"createCommentEndpoint": {"createCommentParams": "P1"}}}}}}}},
+			{"commentThreadRenderer": {"commentViewModel": {"commentViewModel": {"commentKey": "c1", "toolbarSurfaceKey": "s1"}}}}
+		]}}],
+		"frameworkUpdates": {"entityBatchUpdate": {"mutations": [
+			{"entityKey": "c1", "payload": {"commentEntityPayload": {"properties": {"commentId": "id1", "content": {"content": "Hello"}}, "author": {"displayName": "@a"}}}},
+			{"entityKey": "s1", "payload": {"engagementToolbarSurfaceEntityPayload": {"replyCommand": {"innertubeCommand": {"createCommentReplyDialogEndpoint": {"dialog": {"commentReplyDialogRenderer": {"replyButton": {"buttonRenderer": {"serviceEndpoint": {"createCommentReplyEndpoint": {"createReplyParams": "R1"}}}}}}}}}}}}
+		]}}
+	}`)
+	p := parseComments(res)
+	if p.PostParams != "P1" || p.SignInToPost || len(p.Comments) != 1 || p.Comments[0].ReplyParams != "R1" {
+		t.Fatalf("page %+v", p)
+	}
+}
+
+// The answer to a post shows the comment as it is now on YouTube; one
+// without the action was not posted.
+func TestPostedComment(t *testing.T) {
+	res := mustJSON(t, `{
+		"actions": [{"createCommentAction": {"contents": {"commentThreadRenderer": {"commentViewModel": {"commentViewModel": {"commentKey": "c9"}}}}}}],
+		"frameworkUpdates": {"entityBatchUpdate": {"mutations": [
+			{"entityKey": "c9", "payload": {"commentEntityPayload": {"properties": {"commentId": "new", "content": {"content": "Mine"}, "publishedTime": "now"}, "author": {"displayName": "@me"}}}}
+		]}}
+	}`)
+	c, err := postedComment(res, "createCommentAction")
+	if err != nil || c.ID != "new" || c.Text != "Mine" || c.Author != "@me" {
+		t.Fatalf("posted %+v, %v", c, err)
+	}
+	if _, err := postedComment(mustJSON(t, `{"actions": []}`), "createCommentAction"); err != ErrNotPosted {
+		t.Fatalf("err = %v", err)
+	}
+}

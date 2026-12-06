@@ -6,7 +6,8 @@ import (
 )
 
 // Comments are a song's YouTube comments, as YouTube Music's web player
-// shows them in its Comments tab: read only, newest replies on demand.
+// shows them in its Comments tab, replies on demand; signed in, the user
+// adds their own, and replies.
 
 // Comment is one comment, or a reply.
 type Comment struct {
@@ -23,6 +24,8 @@ type Comment struct {
 	HeartedBy string // "❤ by @RickAstleyYT"
 
 	RepliesToken string // fetches the first replies
+	// ReplyParams post a reply to it (PostReply), signed in.
+	ReplyParams string
 }
 
 // CommentPage is a page of comments or of replies.
@@ -30,6 +33,10 @@ type CommentPage struct {
 	Count    string // "2,463,130 Comments", on the first page
 	Comments []Comment
 	Next     string // fetches the next page
+	// PostParams post a comment (PostComment), on the first page while
+	// signed in; SignInToPost is the box asking to sign in instead.
+	PostParams   string
+	SignInToPost bool
 }
 
 var ErrNoComments = errors.New("comments are off for this song")
@@ -67,18 +74,7 @@ func (a *API) Comments(ctx context.Context, token string) (*CommentPage, error) 
 }
 
 func parseComments(res obj) *CommentPage {
-	// The comments' words, authors and counts are entities, apart from
-	// the list, which names them by key.
-	ents := map[string]obj{}
-	for _, m := range list(res, "frameworkUpdates", "entityBatchUpdate", "mutations") {
-		if p, ok := get(m, "payload").(obj); ok {
-			for _, v := range p {
-				if e, ok := v.(obj); ok {
-					ents[str(m, "entityKey")] = e
-				}
-			}
-		}
-	}
+	ents := entities(res)
 	page := &CommentPage{}
 	for _, ep := range list(res, "onResponseReceivedEndpoints") {
 		items := list(ep, "reloadContinuationItemsCommand", "continuationItems")
@@ -89,6 +85,9 @@ func parseComments(res obj) *CommentPage {
 			switch {
 			case get(it, "commentsHeaderRenderer") != nil:
 				page.Count = runs(get(it, "commentsHeaderRenderer", "countText"))
+				box := get(it, "commentsHeaderRenderer", "createRenderer")
+				page.PostParams, _ = find(box, "createCommentParams").(string)
+				page.SignInToPost = page.PostParams == "" && find(box, "signInEndpoint") != nil
 			case get(it, "commentThreadRenderer") != nil:
 				th := get(it, "commentThreadRenderer")
 				if c, ok := commentOf(get(th, "commentViewModel", "commentViewModel"), ents); ok {
@@ -131,6 +130,7 @@ func commentOf(vm any, ents map[string]obj) (Comment, bool) {
 		c.Hearted = true
 		c.HeartedBy = str(e, "toolbar", "heartActiveTooltip")
 	}
+	c.ReplyParams, _ = find(ents[str(vm, "toolbarSurfaceKey")], "createReplyParams").(string)
 	if c.Likes == "0" {
 		c.Likes = ""
 	}
@@ -146,4 +146,61 @@ func continuationToken(o any) string {
 		return str(cc, "token")
 	}
 	return ""
+}
+
+// PostComment adds text as the user's comment, with the params of the
+// first page of comments, and returns it as it shows.
+func (a *API) PostComment(ctx context.Context, params, text string) (Comment, error) {
+	res, err := a.call(ctx, "comment/create_comment", map[string]any{"commentText": text, "createCommentParams": params})
+	if err != nil {
+		return Comment{}, err
+	}
+	return postedComment(res, "createCommentAction")
+}
+
+// PostReply adds text as the user's reply to the comment of params
+// (Comment.ReplyParams), and returns it as it shows.
+func (a *API) PostReply(ctx context.Context, params, text string) (Comment, error) {
+	res, err := a.call(ctx, "comment/create_comment_reply", map[string]any{"commentText": text, "createReplyParams": params})
+	if err != nil {
+		return Comment{}, err
+	}
+	return postedComment(res, "createCommentReplyAction")
+}
+
+// ErrNotPosted is YouTube taking a comment without saying it was added.
+var ErrNotPosted = errors.New("the comment was not posted")
+
+// postedComment is the comment the answer to a post shows, under action.
+func postedComment(res obj, action string) (Comment, error) {
+	act := find(res, action)
+	if act == nil {
+		return Comment{}, ErrNotPosted
+	}
+	ents := entities(res)
+	vm, _ := find(act, "commentViewModel").(obj)
+	if inner, ok := vm["commentViewModel"].(obj); ok {
+		vm = inner
+	}
+	if c, ok := commentOf(vm, ents); ok {
+		return c, nil
+	}
+	// Added, in a shape this doesn't read: the app shows what was typed.
+	return Comment{}, nil
+}
+
+// entities are res's entities by key: the comments' words, authors and
+// counts are entities, apart from the list, which names them by key.
+func entities(res obj) map[string]obj {
+	ents := map[string]obj{}
+	for _, m := range list(res, "frameworkUpdates", "entityBatchUpdate", "mutations") {
+		if p, ok := get(m, "payload").(obj); ok {
+			for _, v := range p {
+				if e, ok := v.(obj); ok {
+					ents[str(m, "entityKey")] = e
+				}
+			}
+		}
+	}
+	return ents
 }

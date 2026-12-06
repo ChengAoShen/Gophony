@@ -126,3 +126,60 @@ func TestNowPlayingComments(t *testing.T) {
 		t.Fatal("comments still open, or Now Playing closed")
 	}
 }
+
+// Signed in, a box at the foot of the comments takes a comment, or a reply
+// to the comment whose Reply was clicked; a post YouTube refuses says so
+// and keeps the words.
+func TestCommentComposer(t *testing.T) {
+	a, tt := nowPlayingApp(t)
+	a.comments = &commentsState{video: "abc", count: "2 Comments", postParams: "P", replies: map[string]*repliesState{}, items: []ytm.Comment{
+		{ID: "c1", Author: "@gopher", Text: "The bridge at 2:10 is everything", Published: "2 days ago", ReplyParams: "R1"},
+	}}
+	a.npComments = true
+	for range 20 {
+		tt.Advance(16 * time.Millisecond)
+		tt.Frame()
+	}
+	if !tt.HasText("Add a comment…") {
+		t.Fatalf("no comment box: %q", tt.Texts())
+	}
+	if err := tt.Click("Reply"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Replying to @gopher") {
+		t.Fatalf("not replying: %q", tt.Texts())
+	}
+	if err := tt.Click("Add a reply…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Same here")
+	tt.Frame()
+	if err := tt.Click("Post"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		select {
+		case fn := <-a.testUpdates:
+			fn()
+		default:
+		}
+		return !a.comments.posting
+	})
+	tt.Frame()
+	if !tt.HasText("Couldn't post. Try again.") || a.comments.draft != "Same here" || a.comments.replyTo == nil {
+		t.Fatalf("failed post: draft %q, texts %q", a.comments.draft, tt.Texts())
+	}
+}
+
+// Signed out, the foot of the comments asks to sign in.
+func TestCommentComposerSignedOut(t *testing.T) {
+	a, tt := nowPlayingApp(t)
+	a.comments = &commentsState{video: "abc", signInToPost: true, replies: map[string]*repliesState{}, items: []ytm.Comment{{ID: "c1", Author: "@a", Text: "Hi"}}}
+	a.npComments = true
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("Sign in to comment") || tt.HasText("Add a comment…") {
+		t.Fatalf("texts %q", tt.Texts())
+	}
+}
