@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"gophony/internal/config"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -55,7 +56,7 @@ func TestNowPlayingSnapshot(t *testing.T) {
 	if out == "" {
 		t.Skip("set GOPHONY_SNAPSHOT")
 	}
-	settings = &settingsStore{s: defaultSettings()}
+	settings = config.New(config.Default())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -82,7 +83,7 @@ func TestNowPlayingSnapshot(t *testing.T) {
 // The trackpad scrolls the lyrics; a moment after it stops, they go back
 // to the line being sung.
 func TestLyricsScrollAndResume(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
+	settings = config.New(config.Default())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})

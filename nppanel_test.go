@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"testing"
 	"time"
 
@@ -9,8 +10,7 @@ import (
 
 func nowPlayingApp(t *testing.T) (*nativeApp, *ui.Tester) {
 	t.Helper()
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -27,8 +27,7 @@ func nowPlayingApp(t *testing.T) (*nativeApp, *ui.Tester) {
 // The lyrics' menu lists their versions; one picked replaces the lyrics
 // shown, and Automatic brings back the one chosen for the user.
 func TestLyricsVersionPicker(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	auto := &Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}
 	pinyin := &Lyrics{Lines: []LyricLine{{At: 0, Text: "jie dao shang de ni hong"}}, Synced: true, Source: "LRCLIB"}

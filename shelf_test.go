@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"gophony/internal/config"
 	"testing"
 	"time"
 
@@ -12,8 +13,7 @@ import (
 // quite straight; a swipe sideways scrolls the shelf, which passes on what
 // goes down meanwhile.
 func TestShelfScrollAxis(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})

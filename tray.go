@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"log"
 	"runtime"
 
@@ -13,11 +14,11 @@ import (
 type appTray struct {
 	tray *mygo.Tray
 	p    *Player
-	st   *settingsStore
+	st   *config.Store
 	last Snapshot
 }
 
-func newAppTray(p *Player, st *settingsStore) *appTray {
+func newAppTray(p *Player, st *config.Store) *appTray {
 	tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:             "gophony",
 		Icon:           trayIcon(),
@@ -45,10 +46,10 @@ func (t *appTray) refresh(s Snapshot) {
 	item := func(label, accel string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(*mygo.MenuItem, *mygo.Window) { fn() }}
 	}
-	toggle := func(label string, on bool, fn func(*Settings, bool)) *mygo.MenuItem {
+	toggle := func(label string, on bool, fn func(*config.Settings, bool)) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Type: mygo.MenuItemCheckbox, Checked: on,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) {
-				applySettings(t.st.Change(func(s *Settings) { fn(s, it.Checked) }))
+				applySettings(t.st.Change(func(s *config.Settings) { fn(s, it.Checked) }))
 			}}
 	}
 
@@ -81,11 +82,11 @@ func (t *appTray) refresh(s Snapshot) {
 		item(tr("player.desktop_lyrics"), "", toggleDesktopLyrics),
 		mygo.Separator(),
 		&mygo.MenuItem{Label: tr("nav.settings"), Submenu: []*mygo.MenuItem{
-			toggle(tr("settings.close_to_tray"), set.CloseToTray, func(s *Settings, on bool) { s.CloseToTray = on }),
-			toggle(tr("settings.notifications"), set.Notifications, func(s *Settings, on bool) { s.Notifications = on }),
-			toggle(tr("settings.shortcuts"), set.GlobalShortcuts, func(s *Settings, on bool) { s.GlobalShortcuts = on }),
-			toggle(tr("settings.mini_top"), set.MiniPlayerOnTop, func(s *Settings, on bool) { s.MiniPlayerOnTop = on }),
-			toggle(tr("settings.tray_title"), set.TrayTitle, func(s *Settings, on bool) { s.TrayTitle = on }),
+			toggle(tr("settings.close_to_tray"), set.CloseToTray, func(s *config.Settings, on bool) { s.CloseToTray = on }),
+			toggle(tr("settings.notifications"), set.Notifications, func(s *config.Settings, on bool) { s.Notifications = on }),
+			toggle(tr("settings.shortcuts"), set.GlobalShortcuts, func(s *config.Settings, on bool) { s.GlobalShortcuts = on }),
+			toggle(tr("settings.mini_top"), set.MiniPlayerOnTop, func(s *config.Settings, on bool) { s.MiniPlayerOnTop = on }),
+			toggle(tr("settings.tray_title"), set.TrayTitle, func(s *config.Settings, on bool) { s.TrayTitle = on }),
 		}},
 		mygo.Separator(),
 		&mygo.MenuItem{Role: mygo.RoleQuit, Label: tr("menu.quit")},

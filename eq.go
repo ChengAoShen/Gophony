@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"gophony/internal/config"
 )
 
 // The equalizer's bands, in Hz, as bridge.js builds them.
@@ -38,7 +39,7 @@ func presetGains(id string) ([10]float64, bool) {
 }
 
 // SetEQ sends the equalizer's settings to the player page.
-func (p *Player) SetEQ(s Settings) {
+func (p *Player) SetEQ(s config.Settings) {
 	cfg, _ := json.Marshal(map[string]any{
 		"enabled": s.EQEnabled,
 		"gains":   s.EQGains,

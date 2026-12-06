@@ -8,6 +8,7 @@ package main
 
 import (
 	_ "embed"
+	"gophony/internal/config"
 	"gophony/internal/i18n"
 	"log"
 	"net/url"
@@ -38,7 +39,7 @@ var appIconPNG []byte
 
 var (
 	player    = newPlayer()
-	settings  *settingsStore
+	settings  *config.Store
 	native    *nativeApp
 	mainWin   *mygo.Window  // the native window
 	playerWV  *mygo.WebView // YouTube Music's player, embedded in mainWin (hidden except in MV mode)
@@ -54,7 +55,11 @@ func main() {
 	}
 	mygo.App.OnSecondInstance(func([]string, string) { showMain() })
 
-	settings = loadSettings()
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		log.Println("settings:", err)
+	}
+	settings = config.Load(dir)
 	// Discord follows the player: a new track, a pause, a seek.
 	go discord.run(player)
 	go lastfm.run(player)
@@ -365,7 +370,7 @@ func toggleMini() {
 // shownLang is the language the pages were fetched in.
 var shownLang string
 
-func applySettings(s Settings) {
+func applySettings(s config.Settings) {
 	player.SetEQ(s)
 	discord.update()
 	if mainWin == nil && mini == nil && tray == nil {

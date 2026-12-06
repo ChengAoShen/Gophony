@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gophony/internal/config"
 	"log"
 	"net/http"
 	"net/url"
@@ -251,7 +252,7 @@ func (l *lastfmScrobbler) Connect() {
 				l.fail(tr("lastfm.failed"))
 				return
 			}
-			settings.Change(func(s *Settings) {
+			settings.Change(func(s *config.Settings) {
 				s.LastfmSession, s.LastfmUser, s.Lastfm = sess.Session.Key, sess.Session.Name, true
 			})
 			l.mu.Lock()
@@ -276,7 +277,7 @@ func (l *lastfmScrobbler) Cancel() { l.fail("") }
 
 // Disconnect forgets the session.
 func (l *lastfmScrobbler) Disconnect() {
-	settings.Change(func(s *Settings) { s.LastfmSession, s.LastfmUser = "", "" })
+	settings.Change(func(s *config.Settings) { s.LastfmSession, s.LastfmUser = "", "" })
 	l.fail("")
 }
 
@@ -374,7 +375,7 @@ func (l *lastfmScrobbler) flush(session string) {
 func (l *lastfmScrobbler) sessionError(err error) {
 	if lastfmCode(err) == 9 {
 		log.Println("last.fm: session revoked")
-		settings.Change(func(s *Settings) { s.LastfmSession, s.LastfmUser = "", "" })
+		settings.Change(func(s *config.Settings) { s.LastfmSession, s.LastfmUser = "", "" })
 		lastfmRedraw()
 	}
 }

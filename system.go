@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"log"
 	"runtime"
 	"time"
@@ -81,7 +82,7 @@ func connectNowPlaying(p *Player) {
 // connectNotifications announces each new track while the main window is
 // out of sight, once its cover has arrived (or after a moment without).
 // Its state lives on the main thread.
-func connectNotifications(p *Player, st *settingsStore) {
+func connectNotifications(p *Player, st *config.Store) {
 	var shown string
 	var pending *time.Timer
 	show := func(s Snapshot) {

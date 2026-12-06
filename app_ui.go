@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gophony/internal/config"
 	"gophony/internal/i18n"
 	"image"
 	"image/png"
@@ -1635,7 +1636,7 @@ func equalizer(c *ui.Context, at ui.Element, col ui.Color) {
 
 func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 	st := settings.Get()
-	change := func(fn func(*Settings)) {
+	change := func(fn func(*config.Settings)) {
 		applySettings(settings.Change(fn))
 	}
 	ui.Scroll(c.Key("settings")).Grow(1).Margin(10, 3, 10, 0).Children(func() {
@@ -1691,7 +1692,7 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 						if v, ok := dropdown(c.Key("appearance"), s, appearance, []option{
 							{"system", tr("settings.system")}, {"light", tr("settings.light")}, {"dark", tr("settings.dark")},
 						}, tr("settings.theme")); ok {
-							change(func(x *Settings) { x.Appearance = v })
+							change(func(x *config.Settings) { x.Appearance = v })
 						}
 					})
 					ui.Box(c).Height(1).Background(s.OutlineVariant)
@@ -1710,7 +1711,7 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 							opts = append(opts, option{l.ID, label})
 						}
 						if v, ok := dropdown(c.Key("language"), s, curLang, opts, tr("settings.language")); ok {
-							change(func(x *Settings) { x.Language = v })
+							change(func(x *config.Settings) { x.Language = v })
 						}
 					})
 				})
@@ -1719,22 +1720,22 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 			settingsSection(c, s, tr("settings.playback"), func() {
 				settingsCard(c, s, func() {
 					settingSwitch(c, s, tr("settings.close_to_tray"), st.CloseToTray, func(v bool) {
-						change(func(x *Settings) { x.CloseToTray = v })
+						change(func(x *config.Settings) { x.CloseToTray = v })
 					})
 					settingSwitch(c, s, tr("settings.notifications"), st.Notifications, func(v bool) {
-						change(func(x *Settings) { x.Notifications = v })
+						change(func(x *config.Settings) { x.Notifications = v })
 					})
 					settingSwitch(c, s, tr("settings.shortcuts"), st.GlobalShortcuts, func(v bool) {
-						change(func(x *Settings) { x.GlobalShortcuts = v })
+						change(func(x *config.Settings) { x.GlobalShortcuts = v })
 					})
 					settingSwitch(c, s, tr("settings.tray_title"), st.TrayTitle, func(v bool) {
-						change(func(x *Settings) { x.TrayTitle = v })
+						change(func(x *config.Settings) { x.TrayTitle = v })
 					})
 					settingSwitch(c, s, tr("settings.mini_top"), st.MiniPlayerOnTop, func(v bool) {
-						change(func(x *Settings) { x.MiniPlayerOnTop = v })
+						change(func(x *config.Settings) { x.MiniPlayerOnTop = v })
 					})
 					settingSwitch(c, s, tr("settings.discord"), st.Discord, func(v bool) {
-						change(func(x *Settings) { x.Discord = v })
+						change(func(x *config.Settings) { x.Discord = v })
 					})
 				})
 			})
@@ -1794,7 +1795,7 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 // lastfmSettings connects the Last.fm account, or shows it with the
 // switch that scrobbles to it. Without an API account of the build's own,
 // the user enters theirs first.
-func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st Settings, change func(func(*Settings))) {
+func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st config.Settings, change func(func(*config.Settings))) {
 	switch {
 	case st.LastfmSession != "":
 		settingRow(c, s, trf("lastfm.connected", st.LastfmUser), func() {
@@ -1804,7 +1805,7 @@ func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st Settings, change
 		})
 		ui.Box(c).Height(1).Background(s.OutlineVariant)
 		settingSwitch(c, s, tr("lastfm.scrobble"), st.Lastfm, func(v bool) {
-			change(func(x *Settings) { x.Lastfm = v })
+			change(func(x *config.Settings) { x.Lastfm = v })
 		})
 	case lastfm.Connecting():
 		settingRow(c, s, tr("lastfm.waiting"), func() {
@@ -1826,7 +1827,7 @@ func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st Settings, change
 			b := filledButton(c, s, nil, tr("lastfm.connect")).Disabled(own && (key == "" || secret == ""))
 			if b.Clicked() {
 				if own {
-					change(func(x *Settings) { x.LastfmKey, x.LastfmSecret = key, secret })
+					change(func(x *config.Settings) { x.LastfmKey, x.LastfmSecret = key, secret })
 				}
 				lastfm.Connect()
 			}
@@ -1896,7 +1897,7 @@ func settingSwitch(c *ui.Context, s *scheme, title string, on bool, set func(boo
 // chips, a slider for each band and the preamp.
 func equalizerPanel(c *ui.Context, s *scheme) {
 	st := settings.Get()
-	set := func(fn func(*Settings)) {
+	set := func(fn func(*config.Settings)) {
 		player.SetEQ(settings.Change(fn))
 	}
 	ui.Column(c).Padding(0, 20, 20, 20).Gap(14).Children(func() {
@@ -1904,7 +1905,7 @@ func equalizerPanel(c *ui.Context, s *scheme) {
 			text(c, tr("eq.use"), titleMedium, s.OnSurface).Grow(1)
 			on := st.EQEnabled
 			if m3Switch(c, s, &on, tr("eq.use")).Changed() {
-				set(func(x *Settings) { x.EQEnabled = on })
+				set(func(x *config.Settings) { x.EQEnabled = on })
 			}
 		})
 		ui.Column(c).Gap(10).Opacity(pick(st.EQEnabled, 1, 0.38)).Children(func() {
@@ -1912,14 +1913,14 @@ func equalizerPanel(c *ui.Context, s *scheme) {
 			ui.Row(c).Wrap().Gap(6).Children(func() {
 				for _, p := range eqPresets {
 					if filterChip(c, s, tr("eq.preset."+p.ID), st.EQPreset == p.ID).Disabled(!st.EQEnabled).Clicked() {
-						set(func(x *Settings) { x.EQPreset, x.EQGains = p.ID, p.Gains })
+						set(func(x *config.Settings) { x.EQPreset, x.EQGains = p.ID, p.Gains })
 					}
 				}
 			})
 			ui.Row(c).MarginTop(2).AlignItems(ui.Center).Children(func() {
 				text(c, tr("eq.bands"), titleSmall, s.OnSurfaceVariant).Grow(1)
 				if textButton(c, s, tr("eq.reset")).Disabled(!st.EQEnabled).Clicked() {
-					set(func(x *Settings) { x.EQPreset, x.EQGains, x.EQPreamp = "flat", [10]float64{}, 0 })
+					set(func(x *config.Settings) { x.EQPreset, x.EQGains, x.EQPreamp = "flat", [10]float64{}, 0 })
 				}
 			})
 			ui.Row(c).Justify(ui.SpaceBetween).Children(func() {
@@ -1927,7 +1928,7 @@ func equalizerPanel(c *ui.Context, s *scheme) {
 					g := st.EQGains[i]
 					if bandSlider(c.Key(i), s, &g, eqBands[i], !st.EQEnabled).Changed() {
 						g = math.Round(g*2) / 2
-						set(func(x *Settings) {
+						set(func(x *config.Settings) {
 							x.EQGains[i] = g
 							x.EQPreset = "custom"
 							for _, p := range eqPresets {
@@ -1947,7 +1948,7 @@ func equalizerPanel(c *ui.Context, s *scheme) {
 				pre := st.EQPreamp
 				if m3Slider(c.Key("preamp"), s, &pre, -12, 12, tr("eq.preamp"), 18).Disabled(!st.EQEnabled).Changed() {
 					pre = math.Round(pre*2) / 2
-					set(func(x *Settings) { x.EQPreamp = pre })
+					set(func(x *config.Settings) { x.EQPreamp = pre })
 				}
 			})
 			text(c, tr("eq.limiter_note"), bodySmall, s.OnSurfaceVariant).Wrap()

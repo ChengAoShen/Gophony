@@ -1,4 +1,6 @@
-package main
+// Package config keeps the user's preferences, as JSON in the app's data
+// directory.
+package config
 
 import (
 	"encoding/json"
@@ -7,8 +9,6 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
-
-	"github.com/egoist/mygo"
 )
 
 // Settings are the user's preferences, kept as JSON in the app's data
@@ -37,8 +37,8 @@ type Settings struct {
 	LastfmKey    string `json:"lastfmKey,omitempty"`
 	LastfmSecret string `json:"lastfmSecret,omitempty"`
 
-	// LyricsColor is the color of the desktop lyrics: one of
-	// lyricsColors' IDs.
+	// LyricsColor is the color of the desktop lyrics: "white", "pink",
+	// "yellow", "cyan" or "green".
 	LyricsColor string `json:"lyricsColor,omitempty"`
 
 	// Appearance is "system", "light" or "dark".
@@ -54,7 +54,8 @@ type Settings struct {
 	EQPreamp  float64     `json:"eqPreamp"`
 }
 
-func defaultSettings() Settings {
+// Default is the settings of a new install.
+func Default() Settings {
 	return Settings{
 		CloseToTray:     true,
 		Notifications:   true,
@@ -69,7 +70,9 @@ func defaultSettings() Settings {
 	}
 }
 
-type settingsStore struct {
+// Store holds the settings, and saves them, shortly after each change, to
+// its file, if it has one.
+type Store struct {
 	mu        sync.Mutex
 	path      string
 	s         Settings
@@ -77,11 +80,14 @@ type settingsStore struct {
 	dirty     bool
 }
 
-func loadSettings() *settingsStore {
-	st := &settingsStore{s: defaultSettings()}
-	dir, err := mygo.App.Path(mygo.PathUserData)
-	if err != nil {
-		log.Println("settings:", err)
+// New is a store of s that keeps them in memory only, as tests want.
+func New(s Settings) *Store { return &Store{s: s} }
+
+// Load reads the settings from settings.json in dir, the app's data
+// directory, and keeps them there; with no dir, in memory only.
+func Load(dir string) *Store {
+	st := &Store{s: Default()}
+	if dir == "" {
 		return st
 	}
 	st.path = filepath.Join(dir, "settings.json")
@@ -93,7 +99,8 @@ func loadSettings() *settingsStore {
 	return st
 }
 
-func (st *settingsStore) Get() Settings {
+// Get returns the settings.
+func (st *Store) Get() Settings {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return st.s
@@ -101,7 +108,7 @@ func (st *settingsStore) Get() Settings {
 
 // Change applies fn to the settings and schedules a debounced save so
 // rapid changes (such as dragging equalizer bands) never block the UI.
-func (st *settingsStore) Change(fn func(*Settings)) Settings {
+func (st *Store) Change(fn func(*Settings)) Settings {
 	st.mu.Lock()
 	fn(&st.s)
 	s := st.s
@@ -117,7 +124,7 @@ func (st *settingsStore) Change(fn func(*Settings)) Settings {
 }
 
 // Flush writes any pending settings changes to disk immediately.
-func (st *settingsStore) Flush() {
+func (st *Store) Flush() {
 	st.mu.Lock()
 	if !st.dirty || st.path == "" {
 		st.mu.Unlock()

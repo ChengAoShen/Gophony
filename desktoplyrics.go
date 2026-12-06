@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -234,7 +235,7 @@ func lyricsColorPicker(c *ui.Context, plate float32) {
 				ui.Box(c).Size(12, 12).Radius(6).Background(col)
 			})
 			if dot.Clicked() {
-				settings.Change(func(s *Settings) { s.LyricsColor = id })
+				settings.Change(func(s *config.Settings) { s.LyricsColor = id })
 			}
 		}
 	})

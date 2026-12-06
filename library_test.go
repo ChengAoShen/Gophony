@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"gophony/internal/config"
 	"slices"
 	"testing"
 
@@ -72,8 +73,7 @@ func TestParseMyPlaylists(t *testing.T) {
 // A song's right-click menu has the queue, playlist and link actions;
 // Remove only in a playlist of the user's.
 func TestSongMenu(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -141,8 +141,7 @@ func TestMoveOrder(t *testing.T) {
 // In a playlist of the user's, a song dragged onto another moves there,
 // and the page shows the new order at once.
 func TestDragToReorder(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -183,8 +182,7 @@ func TestDragToReorder(t *testing.T) {
 
 // Signed in, the drawer opens the albums saved to the library.
 func TestAlbumsPage(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -249,8 +247,7 @@ func TestLibraryLabel(t *testing.T) {
 
 // The song menu saves a song to the library, then offers to take it out.
 func TestSaveSongToLibrary(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -280,8 +277,7 @@ func TestSaveSongToLibrary(t *testing.T) {
 // A library page is fetched again each time the user goes to it, and shows
 // what it had until the new one comes: an artist followed since is there.
 func TestLibraryPageRefreshesOnVisit(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})

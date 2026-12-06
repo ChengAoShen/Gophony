@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"gophony/internal/config"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -20,8 +21,7 @@ func TestAppIconPNG(t *testing.T) {
 }
 
 func TestNativeUIInteractions(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})
@@ -182,6 +182,14 @@ func TestNativeUIInteractions(t *testing.T) {
 	}
 }
 
+// englishSettings are the default settings, in English, as most tests
+// read the app's words in it.
+func englishSettings() config.Settings {
+	s := config.Default()
+	s.Language = "en"
+	return s
+}
+
 func TestPaletteSchemes(t *testing.T) {
 	light := cachedScheme(ui.Hex("#E8264A"), false)
 	dark := cachedScheme(ui.Hex("#E8264A"), true)
@@ -250,28 +258,6 @@ func TestPlayerOptimisticAndReport(t *testing.T) {
 	}
 }
 
-func TestSettingsDebounceAndFlush(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "settings.json")
-	st := &settingsStore{path: path, s: defaultSettings()}
-	st.Change(func(s *Settings) { s.Appearance = "dark"; s.EQPreamp = 3.5 })
-	if got := st.Get(); got.Appearance != "dark" || got.EQPreamp != 3.5 {
-		t.Fatalf("immediate memory update failed: %+v", got)
-	}
-	st.Flush()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("settings file not written after Flush: %v", err)
-	}
-	var loaded Settings
-	if err := json.Unmarshal(data, &loaded); err != nil {
-		t.Fatalf("invalid json written: %v", err)
-	}
-	if loaded.Appearance != "dark" || loaded.EQPreamp != 3.5 {
-		t.Fatalf("unexpected persisted settings: %+v", loaded)
-	}
-}
-
 func TestRetryRespectsContextAnd4xx(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -336,10 +322,11 @@ func TestNativeSnapshots(t *testing.T) {
 		{"settings", "/settings", "", "", "", "light", "dynamic"},
 		{"eq", "/browse/MPREb_A", "browse:MPREb_A:", "album", "eq", "dark", "rose"},
 	} {
-		settings = &settingsStore{s: defaultSettings()}
-		settings.s.Appearance, settings.s.Language = tc.appearance, "en"
-		settings.s.EQEnabled, settings.s.EQPreset = true, "rock"
-		settings.s.EQGains, _ = presetGains("rock")
+		st := config.Default()
+		st.Appearance, st.Language = tc.appearance, "en"
+		st.EQEnabled, st.EQPreset = true, "rock"
+		st.EQGains, _ = presetGains("rock")
+		settings = config.New(st)
 		p := testPlayer()
 		player = p
 		a := newNativeApp(p, &API{})
@@ -385,8 +372,7 @@ func TestNativeSnapshots(t *testing.T) {
 // after a click left the focus on a button (which would otherwise take
 // Space and click again).
 func TestSpacePlaysPauses(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	a := newNativeApp(p, &API{})

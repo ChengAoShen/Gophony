@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -155,8 +156,7 @@ func TestLastfmOwnKeySettings(t *testing.T) {
 	if lastfmBuiltIn() {
 		t.Skip("this build has its own API account")
 	}
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	var gotKey string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.ParseForm()

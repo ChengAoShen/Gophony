@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -13,7 +14,7 @@ import (
 // Its state lives on the main thread.
 type miniPlayer struct {
 	p   *Player
-	st  *settingsStore
+	st  *config.Store
 	win *mygo.Window
 	app *nativeApp // for the lyrics and the queue it shares
 
@@ -30,7 +31,7 @@ type miniPlayer struct {
 	seekTimer *time.Timer
 }
 
-func newMiniPlayer(p *Player, st *settingsStore) *miniPlayer {
+func newMiniPlayer(p *Player, st *config.Store) *miniPlayer {
 	m := &miniPlayer{p: p, st: st}
 	p.OnChange(func(Change) {
 		mygo.RunOnMain(func() {
@@ -244,7 +245,7 @@ func (m *miniPlayer) header(c *ui.Context, s *scheme, snap Snapshot, has, hovere
 		ui.Row(c).Gap(0).Children(func() {
 			onTop := m.st.Get().MiniPlayerOnTop
 			if toggleIconButton(c, s, iconPin, tr("player.keep_on_top"), onTop).Size(32, 32).Clicked() {
-				applySettings(m.st.Change(func(x *Settings) { x.MiniPlayerOnTop = !x.MiniPlayerOnTop }))
+				applySettings(m.st.Change(func(x *config.Settings) { x.MiniPlayerOnTop = !x.MiniPlayerOnTop }))
 			}
 			// No close button: back to the main window is the way out.
 			if iconButton(c, s, iconExpand, tr("player.open_app")).Size(32, 32).Clicked() {

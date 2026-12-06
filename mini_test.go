@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/config"
 	"image"
 	"image/png"
 	"math"
@@ -205,10 +206,9 @@ func testPlayer() *Player {
 }
 
 func TestMiniPlayerControls(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
-	m := &miniPlayer{p: p, st: &settingsStore{s: defaultSettings()}}
+	m := &miniPlayer{p: p, st: config.New(config.Default())}
 	tt := ui.NewTester(m.view, 440, 152)
 	if !tt.HasText("Neon Avenue") || !tt.HasText("The Night Gophers") {
 		t.Fatalf("texts %q", tt.Texts())
@@ -234,7 +234,7 @@ func TestMiniPlayerSnapshot(t *testing.T) {
 	if dir == "" {
 		t.Skip("set GOPHONY_SNAPSHOT to a directory")
 	}
-	m := &miniPlayer{p: testPlayer(), st: &settingsStore{s: defaultSettings()}}
+	m := &miniPlayer{p: testPlayer(), st: config.New(config.Default())}
 	tt := ui.NewTester(m.view, 440, 152)
 	tt.Move(200, 60)
 	tt.Advance(time.Second)
@@ -252,8 +252,7 @@ func TestMiniPlayerSnapshot(t *testing.T) {
 // The desktop lyrics' plate offers colors under the pointer; a click
 // colors the line and is kept.
 func TestDesktopLyricsColor(t *testing.T) {
-	settings = &settingsStore{s: defaultSettings()}
-	settings.s.Language = "en"
+	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
 	d := &desktopLyrics{app: newNativeApp(p, &API{}), p: p}
