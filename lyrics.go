@@ -39,24 +39,101 @@ var errNoLyrics = errors.New("no lyrics for this track")
 // in Chinese, Japanese or Korean, some are romanized (pinyin, romaji),
 // which are taken only when there is nothing in the song's own script.
 func fetchLyrics(ctx context.Context, api *API, s TrackState) (*Lyrics, error) {
-	if l, err := lrclib(ctx, s, true); err == nil && l.Synced {
-		return l, nil
+	tracks := lyricsTracks(ctx, api, s)
+	cjk := tracksCJK(tracks)
+	for _, t := range tracks {
+		if l, err := lrclib(ctx, t, true, cjk); err == nil && l.Synced {
+			return l, nil
+		}
 	}
 	if l, err := ytmLyrics(ctx, api, s.VideoID); err == nil {
 		return l, nil
 	}
-	if l, err := lrclib(ctx, s, false); err == nil {
-		return l, nil
+	for _, t := range tracks {
+		if l, err := lrclib(ctx, t, false, cjk); err == nil {
+			return l, nil
+		}
 	}
 	return nil, errNoLyrics
 }
 
+// lyricsTracks is the track as LRCLIB may know it: by its names in the
+// language of its artist first, then as the player shows it. The page
+// shows them in the account's language, and YouTube Music gives many
+// Chinese, Japanese and Korean artists a Latin name in English (周传雄 is
+// "Steve Chou", 青花 "青花 - Qing Hua"), under which LRCLIB has the
+// lyrics in pinyin if at all. The names in the language of the app, when
+// it is Chinese, Japanese or Korean, else in Chinese for a track named in
+// those scripts, are the artist's own.
+func lyricsTracks(ctx context.Context, api *API, s TrackState) []TrackState {
+	hl := currentLang()
+	if !strings.HasPrefix(hl, "zh") && hl != "ja" && hl != "ko" {
+		if !hasCJK(s.Title + s.Artist) {
+			return []TrackState{s}
+		}
+		hl = "zh-CN"
+	}
+	if s.VideoID == "" || api == nil {
+		return []TrackState{s}
+	}
+	title, artist, album, err := api.TrackNames(ctx, s.VideoID, hl)
+	if err != nil || title == "" || artist == "" || title == s.Title && artist == s.Artist {
+		return []TrackState{s}
+	}
+	n := s
+	n.Title, n.Artist = title, artist
+	if s.Album != "" && album != "" {
+		n.Album = album
+	}
+	return []TrackState{n, s}
+}
+
+// tracksCJK reports whether any of the track's names is in Chinese,
+// Japanese or Korean: its lyrics then are too.
+func tracksCJK(tracks []TrackState) bool {
+	for _, t := range tracks {
+		if hasCJK(t.Title + t.Artist) {
+			return true
+		}
+	}
+	return false
+}
+
+// TrackNames is the title, artist and album of videoID in the language hl,
+// as YouTube Music's queue shows them.
+func (a *API) TrackNames(ctx context.Context, videoID, hl string) (title, artist, album string, err error) {
+	out, err := a.callIn(ctx, "next", map[string]any{"videoId": videoID}, hl)
+	if err != nil {
+		return "", "", "", err
+	}
+	title, artist, album = trackNames(out, videoID)
+	return title, artist, album, nil
+}
+
+// trackNames reads videoID's names from a next response.
+func trackNames(out obj, videoID string) (title, artist, album string) {
+	walk(out, func(o obj) bool {
+		r, ok := o["playlistPanelVideoRenderer"].(obj)
+		if !ok || str(r, "videoId") != videoID {
+			return false
+		}
+		title = runs(r["title"])
+		parts := strings.Split(runs(r["longBylineText"]), " • ")
+		artist = strings.TrimSpace(parts[0])
+		if len(parts) >= 3 {
+			album = strings.TrimSpace(parts[1])
+		}
+		return true
+	})
+	return title, artist, album
+}
+
 // romanized reports whether rec's lyrics are the song's in Latin letters:
-// the song is titled or sung by a name in Chinese, Japanese or Korean, and
-// its lyrics have none of their letters.
-func (rec lrcRecord) romanized(s TrackState) bool {
+// the song is named in Chinese, Japanese or Korean (cjk), and its lyrics
+// have none of their letters.
+func (rec lrcRecord) romanized(cjk bool) bool {
 	text := rec.SyncedLyrics + rec.PlainLyrics
-	return strings.TrimSpace(text) != "" && hasCJK(s.Title+s.Artist) && !hasCJK(text)
+	return strings.TrimSpace(text) != "" && cjk && !hasCJK(text)
 }
 
 var lyricsClient = &http.Client{Timeout: 8 * time.Second}
@@ -71,8 +148,8 @@ type lrcRecord struct {
 }
 
 // lrclib finds the track's lyrics on LRCLIB; with original, none that are
-// romanized.
-func lrclib(ctx context.Context, s TrackState, original bool) (*Lyrics, error) {
+// romanized for a track named in Chinese, Japanese or Korean (cjk).
+func lrclib(ctx context.Context, s TrackState, original, cjk bool) (*Lyrics, error) {
 	if s.Title == "" || s.Artist == "" {
 		return nil, errNoLyrics
 	}
@@ -86,7 +163,7 @@ func lrclib(ctx context.Context, s TrackState, original bool) (*Lyrics, error) {
 	}
 	var rec lrcRecord
 	err := getJSON(ctx, "https://lrclib.net/api/get?"+q.Encode(), &rec)
-	if err != nil || (rec.SyncedLyrics == "" && rec.PlainLyrics == "") || original && rec.romanized(s) {
+	if err != nil || (rec.SyncedLyrics == "" && rec.PlainLyrics == "") || original && rec.romanized(cjk) {
 		// Search, for a title spelled a little differently, and take the
 		// closest in length.
 		var recs []lrcRecord
@@ -102,7 +179,7 @@ func lrclib(ctx context.Context, s TrackState, original bool) (*Lyrics, error) {
 			if s.Duration > 0 && math.Abs(r.Duration-s.Duration) > 4 {
 				continue
 			}
-			if original && r.romanized(s) {
+			if original && r.romanized(cjk) {
 				continue
 			}
 			if best < 0 || (r.SyncedLyrics != "" && recs[best].SyncedLyrics == "") {
@@ -256,11 +333,20 @@ const maxLyricsVersions = 8
 func lyricsVersions(ctx context.Context, api *API, s TrackState) ([]LyricsVersion, error) {
 	var out []LyricsVersion
 	var lrcErr error
+	tracks := lyricsTracks(ctx, api, s)
+	cjk := tracksCJK(tracks)
 	if s.Title != "" && s.Artist != "" {
-		artist := strings.TrimSpace(strings.Split(s.Artist, " • ")[0])
+		// Under each of its names, those in its artist's language first.
 		var recs []lrcRecord
-		q := url.Values{"track_name": {s.Title}, "artist_name": {artist}}
-		lrcErr = getJSON(ctx, "https://lrclib.net/api/search?"+q.Encode(), &recs)
+		for _, t := range tracks {
+			artist := strings.TrimSpace(strings.Split(t.Artist, " • ")[0])
+			var got []lrcRecord
+			q := url.Values{"track_name": {t.Title}, "artist_name": {artist}}
+			if err := getJSON(ctx, "https://lrclib.net/api/search?"+q.Encode(), &got); err != nil {
+				lrcErr = err
+			}
+			recs = append(recs, got...)
+		}
 		seen := map[string]bool{}
 		var synced, plain, roman []LyricsVersion
 		for _, r := range recs {
@@ -287,7 +373,7 @@ func lyricsVersions(ctx context.Context, api *API, s TrackState) ([]LyricsVersio
 				continue
 			}
 			seen[sig] = true
-			v := LyricsVersion{Lyrics: l, Preview: lyricsPreview(l), Romanized: r.romanized(s)}
+			v := LyricsVersion{Lyrics: l, Preview: lyricsPreview(l), Romanized: r.romanized(cjk)}
 			switch {
 			case v.Romanized:
 				roman = append(roman, v)

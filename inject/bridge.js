@@ -444,9 +444,22 @@
         items, shuffleEnabled: false, shouldAssignIds: true,
       } });
     },
-    // The upcoming tracks, as the queue panel shows them.
+    // The upcoming tracks, as the queue panel shows them. A track that is
+    // both a song and a music video sits in the queue twice, in one
+    // wrapper (the song and its "counterpart"), of which the panel shows
+    // one: the one playing, else the one shown, else the first.
     queue() {
-      return [...document.querySelectorAll("ytmusic-player-queue ytmusic-player-queue-item")].map((el, i) => {
+      const items = [...document.querySelectorAll("ytmusic-player-queue ytmusic-player-queue-item")];
+      const chosen = new Map();
+      const shown = (el) => !el.hidden && getComputedStyle(el).display !== "none" &&
+        !el.closest("[hidden]");
+      const playing = (el) => el.hasAttribute("selected") || !!(el.data && el.data.selected);
+      for (const el of items) {
+        const w = el.closest("ytmusic-playlist-panel-video-wrapper-renderer") || el;
+        const cur = chosen.get(w);
+        if (!cur || (!playing(cur) && (playing(el) || (!shown(cur) && shown(el))))) chosen.set(w, el);
+      }
+      return items.filter((el) => chosen.get(el.closest("ytmusic-playlist-panel-video-wrapper-renderer") || el) === el).map((el, i) => {
         const d = el.data || {};
         const runs = (t) => (t && t.runs ? t.runs.map((r) => r.text).join("") : "");
         const th = (d.thumbnail && d.thumbnail.thumbnails) || [];

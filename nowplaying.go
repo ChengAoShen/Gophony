@@ -119,7 +119,13 @@ func (a *nativeApp) nowPlayingBody(c *ui.Context, s *scheme) {
 	snap := a.p.Snapshot()
 	barH := titleBarHeight(c)
 	if a.sheet == "" {
-		c.OnShortcut(0, ui.KeyEscape, func() { a.setNowPlaying(false) })
+		c.OnShortcut(0, ui.KeyEscape, func() {
+			if a.npComments && !a.videoMode {
+				a.npComments = false
+				return
+			}
+			a.setNowPlaying(false)
+		})
 	}
 	c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyV, func() { a.setVideoMode(!a.videoMode) })
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
@@ -190,15 +196,14 @@ func (a *nativeApp) nowPlayingBody(c *ui.Context, s *scheme) {
 					})
 					a.nowPlayingTitle(c, s, snap)
 				})
-				// The lyrics, or the comments.
-				ui.Column(c.Key("np-lyrics")).Grow(1).MinWidth(0).Gap(8).Children(func() {
-					a.npPanelBar(c, s, snap)
-					if a.npComments {
-						a.commentsView(c, s, snap)
-					} else {
-						a.lyricsView(c, s, snap, &a.npLyrics, lyricsLarge)
-					}
+				// The lyrics, with the version shown above them.
+				ui.Column(c.Key("np-lyrics")).Grow(1).MinWidth(0).Gap(4).Children(func() {
+					a.lyricsVersionBar(c, s, snap)
+					a.lyricsView(c, s, snap, &a.npLyrics, lyricsLarge)
 				})
+				if a.npComments {
+					a.commentsColumn(c, s, snap)
+				}
 			}
 		})
 	})

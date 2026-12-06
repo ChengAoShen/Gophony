@@ -8,58 +8,66 @@ import (
 	"github.com/egoist/mygo/ui/netimage"
 )
 
-// The right of Now Playing shows the lyrics or the song's comments, as
-// the tabs of YouTube Music's player do. Above them: the switch between
-// the two, and for the lyrics, the version shown.
+// Above Now Playing's lyrics: the version of them shown, and the button
+// that opens the song's comments in a column of their own beside the
+// lyrics, which make room for it rather than go under it.
 
-// npPanelBar is the switch between lyrics and comments, and the lyrics'
-// versions.
-func (a *nativeApp) npPanelBar(c *ui.Context, s *scheme, snap Snapshot) {
-	ui.Row(c).Height(36).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Height(32).Padding(2).Gap(2).Radius(shapeFull).Background(s.OnSurface.Alpha(0.08)).AlignItems(ui.Center).Children(func() {
-			tab := func(label string, icon *ui.SVG, on bool, fn func()) {
-				b := ui.ButtonBase(c).Height(28).PaddingX(12).Gap(6).Radius(shapeFull).AlignItems(ui.Center).
-					Label(label).FocusRing(false).Selected(on).Transition(colorTransition)
-				if on {
-					b.Background(s.OnSurface.Alpha(0.16)).TextColor(s.OnSurface)
-				} else {
-					b.Background(layer(b, s.OnSurface.Alpha(0), s.OnSurface)).TextColor(s.OnSurface.Alpha(0.7))
-				}
-				b.Children(func() {
-					ui.Icon(c, icon).Size(15, 15)
-					ui.Text(c, label).FontSize(labelLarge.size).FontWeight(labelLarge.weight).SingleLine()
-				})
-				if b.Clicked() {
-					fn()
-				}
-			}
-			tab(tr("np.lyrics"), iconLyrics, !a.npComments, func() { a.npComments = false })
-			tab(tr("np.comments"), iconComment, a.npComments, func() { a.npComments = true })
-		})
-		ui.Spacer(c)
-		if a.npComments || snap.Title == "" || snap.Ad {
+// lyricsVersionBar is the menu of the lyrics' versions and the comments'
+// button, on the right above the lyrics.
+func (a *nativeApp) lyricsVersionBar(c *ui.Context, s *scheme, snap Snapshot) {
+	ui.Row(c).Height(32).Gap(4).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+		if snap.Title == "" || snap.Ad {
 			return
 		}
-		l := a.lyricsFor(c, snap)
-		if l.loading {
-			return
+		if l := a.lyricsFor(c, snap); !l.loading {
+			a.lyricsVersionButton(c, s, l)
 		}
-		label := tr("lyrics.auto")
-		if l.chosen > 0 && l.chosen <= len(l.versions) {
-			label = a.versionName(l, l.chosen-1)
+		if dockIconButton(c, s, iconComment, tr("np.comments"), a.npComments, 32, 18).Clicked() {
+			a.npComments = !a.npComments
 		}
-		b := ui.ButtonBase(c).Height(28).PaddingX(10).Gap(4).Radius(shapeFull).AlignItems(ui.Center).
-			Label(tr("lyrics.version")).FocusRing(false).Transition(colorTransition).TextColor(s.OnSurface.Alpha(0.75))
-		b.Background(layer(b, s.OnSurface.Alpha(0), s.OnSurface))
-		b.Children(func() {
-			ui.Text(c, label).FontSize(labelLarge.size).FontWeight(labelLarge.weight).SingleLine().MaxWidth(220).Ellipsis("…")
-			ui.Icon(c, iconExpandMore).Size(16, 16)
-		})
-		if b.Hovered() || b.Pressed() {
-			a.loadLyricsVersions(l)
-		}
-		b.PopoverMenuButton(func(m *ui.Menu) { a.lyricsMenu(m, l) })
 	})
+}
+
+// commentsColumn is the song's comments beside the lyrics: their count,
+// the button that closes them, and the list.
+func (a *nativeApp) commentsColumn(c *ui.Context, s *scheme, snap Snapshot) {
+	col := ui.Column(c.Key("np-comments")).Width(420).Shrink(1).MinWidth(300).
+		Radius(shapePane).Background(s.OnSurface.Alpha(0.06)).Border(1, s.OnSurface.Alpha(0.08)).Clip()
+	t := col.AnimateTo("open", 1, motionPanel)
+	col.Opacity(t).Translate(24*(1-t), 0)
+	col.Children(func() {
+		title := tr("np.comments")
+		if cs := a.comments; cs != nil && cs.video == snap.VideoID && cs.count != "" {
+			title = cs.count
+		}
+		ui.Row(c).Height(52).Padding(0, 10, 0, 18).AlignItems(ui.Center).Children(func() {
+			text(c, title, titleMedium, s.OnSurface).FontWeight(600).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+			if dockIconButton(c, s, iconClose, tr("player.close"), false, 32, 18).Clicked() {
+				a.npComments = false
+			}
+		})
+		ui.Box(c).Height(1).Background(s.OnSurface.Alpha(0.08))
+		a.commentsView(c, s, snap)
+	})
+}
+
+// lyricsVersionButton opens the menu of l's versions.
+func (a *nativeApp) lyricsVersionButton(c *ui.Context, s *scheme, l *lyricsLoad) {
+	label := tr("lyrics.auto")
+	if l.chosen > 0 && l.chosen <= len(l.versions) {
+		label = a.versionName(l, l.chosen-1)
+	}
+	b := ui.ButtonBase(c).Height(28).PaddingX(10).Gap(4).Radius(shapeFull).AlignItems(ui.Center).
+		Label(tr("lyrics.version")).FocusRing(false).Transition(colorTransition).TextColor(s.OnSurface.Alpha(0.75))
+	b.Background(layer(b, s.OnSurface.Alpha(0), s.OnSurface))
+	b.Children(func() {
+		ui.Text(c, label).FontSize(labelLarge.size).FontWeight(labelLarge.weight).SingleLine().MaxWidth(220).Ellipsis("…")
+		ui.Icon(c, iconExpandMore).Size(16, 16)
+	})
+	if b.Hovered() || b.Pressed() {
+		a.loadLyricsVersions(l)
+	}
+	b.PopoverMenuButton(func(m *ui.Menu) { a.lyricsMenu(m, l) })
 }
 
 // versionName names version i of l: where it comes from, and how.
@@ -276,9 +284,17 @@ func (cs *commentsState) rows() []commentRow {
 	return rows
 }
 
+// commentsMessage says why there are no comments to show, in the sheet.
+func commentsMessage(c *ui.Context, s *scheme, msg string) {
+	ui.Column(c).Grow(1).Center().Padding(24).Children(func() {
+		text(c, msg, bodyLarge, s.OnSurfaceVariant).TextAlign(ui.Center)
+	})
+}
+
+// commentsView is the comments sheet's list.
 func (a *nativeApp) commentsView(c *ui.Context, s *scheme, snap Snapshot) {
 	if snap.VideoID == "" || snap.Ad {
-		lyricsMessage(c, s, lyricsLarge, tr("np.comments_empty"))
+		commentsMessage(c, s, tr("np.comments_empty"))
 		return
 	}
 	cs := a.commentsFor(snap.VideoID)
@@ -287,7 +303,7 @@ func (a *nativeApp) commentsView(c *ui.Context, s *scheme, snap Snapshot) {
 		ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c).Size(36, 36).TextColor(s.Primary) })
 		return
 	case cs.err == errNoComments:
-		lyricsMessage(c, s, lyricsLarge, tr("np.comments_off"))
+		commentsMessage(c, s, tr("np.comments_off"))
 		return
 	case cs.err != nil:
 		ui.Column(c).Grow(1).Center().Gap(16).Children(func() {
@@ -298,11 +314,8 @@ func (a *nativeApp) commentsView(c *ui.Context, s *scheme, snap Snapshot) {
 		})
 		return
 	case len(cs.items) == 0:
-		lyricsMessage(c, s, lyricsLarge, tr("np.comments_none"))
+		commentsMessage(c, s, tr("np.comments_none"))
 		return
-	}
-	if cs.count != "" {
-		text(c, cs.count, titleSmall, s.OnSurfaceVariant).PaddingX(4)
 	}
 	rows := cs.rows()
 	ui.List(c.Key("comments:"+cs.video), &cs.list, len(rows), func(i int) {
@@ -324,7 +337,7 @@ func (a *nativeApp) commentsView(c *ui.Context, s *scheme, snap Snapshot) {
 		case commentLoading:
 			ui.Row(c).Padding(12).Justify(ui.Center).Children(func() { ui.Spinner(c).Size(24, 24).TextColor(s.Primary) })
 		}
-	}).Grow(1).MinHeight(0)
+	}).Grow(1).MinHeight(0).PaddingX(8)
 }
 
 // commentRow is a comment: its author's photo, name and when, the words,

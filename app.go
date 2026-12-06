@@ -30,8 +30,8 @@ type nativeApp struct {
 	pages map[string]*pageLoad
 	// The route shown last, to tell when the user goes to another page.
 	shownLoc string
-	// npComments shows the song's comments in Now Playing, in place of the
-	// lyrics; comments are those of the song playing.
+	// npComments shows the song's comments in a column beside Now
+	// Playing's lyrics; comments are those of the song playing.
 	npComments bool
 	comments   *commentsState
 	// testUpdates takes what update runs, in tests, which have no window.

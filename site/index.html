@@ -128,11 +128,8 @@
   tr:last-child td { border-bottom: 0; }
   th { font-size: .82rem; font-weight: 600; color: var(--dim); background: var(--container); white-space: nowrap; }
   td:first-child { font-weight: 600; }
-  .features col.k, .compare col.k { width: 34%; }
+  .features col.k { width: 34%; }
   .features td:last-child { color: var(--dim); }
-  .compare th, .compare td { vertical-align: middle; }
-  .compare th:not(:first-child), .compare td:not(:first-child) { text-align: center; white-space: normal; }
-  .compare tr.us td { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
   .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 56px; }
   .gallery img { width: 100%; height: auto; display: block; }
 
@@ -157,7 +154,6 @@
     <a class="brand" href="#"><img src="icon.png" alt="" width="28" height="28">Gophony</a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#features" data-i18n="navFeatures">Features</a>
-      <a href="#compare" data-i18n="navCompare">Compare</a>
     </nav>
     <div class="nav-actions">
       <a class="nav-icon" href="https://github.com/ChengAoShen/gophony" aria-label="Gophony on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
@@ -201,11 +197,6 @@
     <picture><img src="artist.png" alt="An artist page" loading="lazy" width="1312" height="872"></picture>
   </div>
 
-  <section id="compare" class="wrap narrow">
-    <h2 data-i18n="compareTitle">Gophony and the alternatives</h2>
-    <p class="section-lede" data-i18n="compareLede">There are good YouTube Music clients already; here is how they differ.</p>
-    <div class="table-scroll"><table class="compare"><colgroup><col class="k"><col><col><col><col></colgroup><thead id="compare-head"></thead><tbody id="compare-body"></tbody></table></div>
-  </section>
 
 
 </main>
@@ -221,11 +212,10 @@
 (() => {
   const REPO = "ChengAoShen/gophony";
   const LATEST = `https://github.com/${REPO}/releases/latest`;
-  const Y = "✅", N = "❌";
 
   const T = {
     en: {
-      navFeatures: "Features", navCompare: "Compare",
+      navFeatures: "Features",
       download: "Download", star: "Star on GitHub", label: "Free and open source",
       title: "The native desktop app<br><em>YouTube Music</em> never had.",
       lede: "Drawn on the GPU, about 20 MB, no Electron. Synced lyrics, desktop lyrics and a 10-band equalizer, with your own Google account.",
@@ -243,13 +233,11 @@
         ["🎬 Song ↔ music video", "Switch between the cover and the official music video in Now Playing without interrupting the audio; paste any YouTube link to play it."],
         ["🎤 Synced lyrics", "A full-window Now Playing with drifting cover colors, spring-animated synced lyrics and click-to-seek, plus floating desktop lyrics."],
       ],
-      compareTitle: "Gophony and the alternatives", compareLede: "There are good YouTube Music clients already; here is how they differ.",
-      compareHead: ["", "Native UI", "No bundled browser", "Official YouTube Music player", "Desktop lyrics"],
       disclaimer: "Gophony is an unofficial open-source app, not affiliated with, endorsed by, or sponsored by Google or YouTube. You need your own YouTube Music account.",
       license: "MIT License", switchTo: "中文",
     },
     zh: {
-      navFeatures: "亮点", navCompare: "对比",
+      navFeatures: "亮点",
       download: "下载", star: "在 GitHub 上 Star", label: "免费开源",
       title: "<em>YouTube Music</em><br>一直缺的那个原生桌面客户端。",
       lede: "GPU 原生绘制，仅约 20 MB，零 Electron。同步歌词、桌面悬浮歌词与十段均衡器，使用你自己的 Google 账号。",
@@ -267,19 +255,10 @@
         ["🎬 歌曲 ↔ MV 无缝切换", "在“正在播放”中一键切换封面与官方 MV，切换不断音；粘贴任意 YouTube 链接即可播放。"],
         ["🎤 流畅的同步歌词", "全窗口“正在播放”：缓缓漂移的封面色彩、弹簧动画的同步歌词、点击跳转，还有桌面悬浮歌词。"],
       ],
-      compareTitle: "和其他客户端对比", compareLede: "YouTube Music 已经有一些不错的第三方客户端，下面是它们的区别。",
-      compareHead: ["", "原生界面", "不内置浏览器", "官方播放器播放", "桌面悬浮歌词"],
       disclaimer: "Gophony 是非官方开源项目，与 Google、YouTube 无任何关联，也未获得其认可或赞助。使用需要你自己的 YouTube Music 账号。",
       license: "MIT 许可", switchTo: "English",
     },
   };
-  const COMPARE = [
-    ["Gophony", Y, Y, Y, Y],
-    ["Pear Desktop", N, N, Y, N],
-    ["YTMDesktop", N, N, Y, N],
-    ["ytm-rs", Y, Y, N, N],
-    ["YTubic", N, Y, N, N],
-  ];
 
   let lang = (localStorage.getItem("lang") || navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
   const t = (k) => T[lang][k];
@@ -342,8 +321,6 @@
     );
 
     fill("features-body", t("features").map(([a, b]) => el("tr", {}, el("td", { textContent: a }), el("td", { textContent: b }))));
-    fill("compare-head", [el("tr", {}, ...t("compareHead").map((h) => el("th", { textContent: h })))]);
-    fill("compare-body", COMPARE.map((r, i) => el("tr", { className: i === 0 ? "us" : "" }, ...r.map((c) => el("td", { textContent: c })))));
   }
 
   // The menu of every file, under the arrow.

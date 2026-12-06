@@ -111,6 +111,11 @@ type API struct {
 }
 
 func (a *API) call(ctx context.Context, endpoint string, body map[string]any) (map[string]any, error) {
+	return a.callIn(ctx, endpoint, body, currentLang())
+}
+
+// callIn calls endpoint with the answer in the language hl.
+func (a *API) callIn(ctx context.Context, endpoint string, body map[string]any, hl string) (map[string]any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -122,7 +127,7 @@ func (a *API) call(ctx context.Context, endpoint string, body map[string]any) (m
 		return nil, errors.New("the player is not ready")
 	}
 	b, _ := json.Marshal(body)
-	js := fmt.Sprintf("return await window.__gophony.api(%q, %s, %q)", endpoint, b, currentLang())
+	js := fmt.Sprintf("return await window.__gophony.api(%q, %s, %q)", endpoint, b, hl)
 	text, err := mygo.EvalAs[string](p, "if (!window.__gophony) throw new Error('loading'); "+js)
 	if err != nil {
 		return nil, err

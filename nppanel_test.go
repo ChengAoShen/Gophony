@@ -85,8 +85,9 @@ func TestLyricsVersionPicker(t *testing.T) {
 	}
 }
 
-// The Comments tab shows the song's comments, with their count, and opens
-// a comment's replies.
+// The Comments button beside the lyrics' menu opens the song's comments in
+// a column beside the lyrics, which stay; a comment's replies open under
+// it, and Close puts the column away.
 func TestNowPlayingComments(t *testing.T) {
 	a, tt := nowPlayingApp(t)
 	a.comments = &commentsState{video: "abc", count: "1,234 Comments", replies: map[string]*repliesState{}, items: []Comment{
@@ -96,8 +97,12 @@ func TestNowPlayingComments(t *testing.T) {
 	if err := tt.Click("Comments"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	for range 5 {
+	for range 30 {
+		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
+	}
+	if !a.npComments {
+		t.Fatal("comments not open")
 	}
 	for _, s := range []string{"1,234 Comments", "@gopher", "The bridge at 2:10 is everything", "1.2K", "2 replies", "Thank you all for listening"} {
 		if !tt.HasText(s) {
@@ -113,11 +118,10 @@ func TestNowPlayingComments(t *testing.T) {
 	if !tt.HasText("Hide replies") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
-	if err := tt.Click("Lyrics"); err != nil {
+	if err := tt.Click("Close"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if a.npComments {
-		t.Fatal("still on comments")
+	if a.npComments || !a.nowPlaying {
+		t.Fatal("comments still open, or Now Playing closed")
 	}
 }
