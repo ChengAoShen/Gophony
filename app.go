@@ -27,12 +27,16 @@ type nativeApp struct {
 	query  string
 	search ui.Handle
 
-	pages    map[string]*pageLoad
-	previews map[string]*Header // optimistic headers for Hero container transforms
-	lists    map[string]*ui.ListState
-	gen      uint64 // bumped on reset() so stale in-flight fetches are ignored
-	ctx      context.Context
-	cancel   context.CancelFunc
+	pages map[string]*pageLoad
+	// The route shown last, to tell when the user goes to another page.
+	shownLoc string
+	// testUpdates takes what update runs, in tests, which have no window.
+	testUpdates chan func()
+	previews    map[string]*Header // optimistic headers for Hero container transforms
+	lists       map[string]*ui.ListState
+	gen         uint64 // bumped on reset() so stale in-flight fetches are ignored
+	ctx         context.Context
+	cancel      context.CancelFunc
 
 	loggedIn  bool
 	account   Account         // who is signed in, for Settings and the drawer
@@ -40,9 +44,12 @@ type nativeApp struct {
 	acctAsked bool            // asked for them already
 	// lib is what the song menus and the playlist dialog keep
 	// (library.go).
-	lib       libraryState
-	library   []Item
-	libLoaded bool
+	lib libraryState
+	// The Last.fm API account typed in Settings, before it is saved.
+	lfmKey, lfmSecret string
+	lfmFilled         bool
+	library           []Item
+	libLoaded         bool
 
 	sheet            string // the side sheet open: "", "queue" or "eq"
 	lastSheet        string // remembers the sheet content while sliding closed
@@ -101,6 +108,7 @@ type pageLoad struct {
 	err      error
 	loading  bool
 	more     bool      // a continuation is loading
+	fresh    bool      // the page is being fetched again, still shown meanwhile
 	moreFail time.Time // when loading the continuation last failed
 
 	// The page's rows, built again only when its sections change, not on
@@ -108,6 +116,8 @@ type pageLoad struct {
 	rows    []row
 	rowsSig [4]int
 	shuffle map[string]string // shuffleOf, by play endpoint
+
+	fetch func(context.Context) (*Page, error) // fetches the page again
 }
 
 func newNativeApp(p *Player, api *API) *nativeApp {
@@ -167,7 +177,7 @@ func (a *nativeApp) load(key string, fetch func(context.Context) (*Page, error))
 	if pl, ok := a.pages[key]; ok {
 		return pl
 	}
-	pl := &pageLoad{loading: true}
+	pl := &pageLoad{loading: true, fetch: fetch}
 	a.pages[key] = pl
 	gen, ctx := a.gen, a.ctx
 	go func() {
@@ -191,6 +201,48 @@ func (a *nativeApp) load(key string, fetch func(context.Context) (*Page, error))
 		})
 	}()
 	return pl
+}
+
+// libraryPages are the routes of the user's library, by their page key:
+// what they show changes with what the user does here and elsewhere
+// (follows an artist, saves an album, likes a song on their phone), so
+// each visit fetches them again.
+var libraryPages = map[string]string{
+	"/liked": "liked", "/library": "library", "/songs": "songs", "/albums": "albums",
+	"/artists": "artists", "/podcasts": "podcasts", "/history": "history",
+}
+
+// entered is told of each route the user goes to.
+func (a *nativeApp) entered(loc string) {
+	if key, ok := libraryPages[loc]; ok {
+		a.revalidate(key)
+	}
+}
+
+// revalidate fetches a page that was loaded again, showing it as it was
+// until the new one comes, which then takes its place; on failure the
+// page stays as it was.
+func (a *nativeApp) revalidate(key string) {
+	pl, ok := a.pages[key]
+	if !ok || pl.loading || pl.fresh || pl.page == nil || pl.fetch == nil {
+		return
+	}
+	pl.fresh = true
+	gen, ctx, fetch := a.gen, a.ctx, pl.fetch
+	go func() {
+		page, err := retry(ctx, func() (*Page, error) { return fetch(ctx) })
+		a.update(func() {
+			if a.gen != gen || a.pages[key] != pl {
+				return
+			}
+			pl.fresh = false
+			if err != nil {
+				log.Printf("refresh %s: %v", key, err)
+				return
+			}
+			pl.page, pl.rows, pl.moreFail = page, nil, time.Time{}
+		})
+	}()
 }
 
 // loadMore fetches the continuation of a page and appends it.

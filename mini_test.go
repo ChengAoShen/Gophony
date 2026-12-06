@@ -248,3 +248,33 @@ func TestMiniPlayerSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The desktop lyrics' plate offers colors under the pointer; a click
+// colors the line and is kept.
+func TestDesktopLyricsColor(t *testing.T) {
+	settings = &settingsStore{s: defaultSettings()}
+	settings.s.Language = "en"
+	p := testPlayer()
+	player = p
+	d := &desktopLyrics{app: newNativeApp(p, &API{}), p: p}
+	tt := ui.NewTester(d.view, desktopLyricsW, desktopLyricsH)
+	tt.Move(450, 40)
+	for range 20 {
+		tt.Advance(16 * time.Millisecond)
+		tt.Frame()
+	}
+	if err := tt.Click("Pink"); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if got := settings.Get().LyricsColor; got != "pink" {
+		t.Fatalf("color %q", got)
+	}
+	if lyricsColor("pink", Snapshot{}) != ui.Hex("#FF8FA3") || lyricsColor("", Snapshot{}) != ui.RGB(255, 255, 255) {
+		t.Fatal("colors")
+	}
+	seeded := Snapshot{HasSeed: true, ArtSeed: [3]uint8{30, 90, 200}}
+	if lyricsColor("song", seeded) == lyricsColor("song", Snapshot{}) {
+		t.Fatal("the song color ignores the cover")
+	}
+}

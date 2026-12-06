@@ -78,6 +78,10 @@ func (a *nativeApp) view(c *ui.Context) {
 	// The cover first, so that every part of this frame (bar, Now Playing,
 	// backdrop) shows the same one.
 	a.syncCover(a.p.Snapshot())
+	if loc := a.router.Location(); loc != a.shownLoc {
+		a.shownLoc = loc
+		a.entered(loc)
+	}
 	root := ui.Box(c).Fill()
 	s := m3(c, root)
 	root.Background(s.windowColor())
@@ -204,12 +208,8 @@ func (a *nativeApp) drawer(c *ui.Context, s *scheme, open, width float32) {
 				ui.Column(c).Gap(2).Children(func() {
 					nav := func(path string, icon, on *ui.SVG, label string) {
 						if navItem(c, s, icon, on, label, loc == path).Clicked() && loc != path {
-							switch path {
-							case "/liked", "/history":
-								// Liked or played anywhere since (a phone,
-								// YouTube): fetch it again.
-								delete(a.pages, strings.TrimPrefix(path, "/"))
-							}
+							// A library page is fetched again as it opens
+							// (entered).
 							a.router.Push(path)
 						}
 					}
@@ -1254,12 +1254,86 @@ func (a *nativeApp) cards(c *ui.Context, s *scheme, sec Section) {
 // the pane. The fade is a gradient drawn over the edge, not a mask: a
 // mask renders the whole shelf offscreen on every frame, for each shelf
 // in view, and made scrolling a page of shelves stutter.
+//
+// The shelf scrolls itself rather than being a scroll container: a
+// touchpad's swipe down the page is never quite straight, and a container
+// that scrolls sideways takes every event with any sideways part, so the
+// page stopped and the shelf slid instead. Here each swipe picks its axis
+// as it starts, as browsers do: mostly sideways, the shelf takes it;
+// mostly down, it goes on to the page.
 func fadedShelf(c *ui.Context, s *scheme, key string, body func()) {
-	ui.Box(c).FillWidth().Children(func() {
-		ui.ScrollHorizontal(c.Key(key)).Scrollbars(false).Children(body)
+	sh := shelfScrollOf(key)
+	view := ui.Row(c.Key(key)).FillWidth().Clip()
+	view.HandleInput(func(ev ui.InputEvent) bool { return sh.scroll(ev) })
+	view.Children(func() {
+		content := ui.Box(c).Shrink(0).Translate(-sh.x, 0).Children(body)
+		sh.max = max(0, content.LayoutBounds().W-view.LayoutBounds().W)
+		sh.x = min(sh.x, sh.max)
 		pane := s.paneColor()
 		ui.Box(c).Absolute().Top(0).Bottom(0).Right(0).Width(56).IgnoreInput(true).Gradient(pane.Alpha(0), pane, 90)
 	})
+}
+
+// shelfScroll is where a shelf is scrolled to, and the axis of the swipe
+// going on over it.
+type shelfScroll struct {
+	x, max float32
+	axis   int8 // 0 not yet known, 1 sideways, 2 down the page
+	last   time.Time
+}
+
+// shelfGesture is the pause after which a scroll is a new swipe, whose
+// axis is chosen again; momentum keeps the events of a fling closer.
+const shelfGesture = 180 * time.Millisecond
+
+var shelfScrolls = map[string]*shelfScroll{}
+
+func shelfScrollOf(key string) *shelfScroll {
+	sh := shelfScrolls[key]
+	if sh == nil {
+		sh = &shelfScroll{}
+		shelfScrolls[key] = sh
+	}
+	return sh
+}
+
+// scroll takes a scroll over the shelf, and reports whether it did.
+func (sh *shelfScroll) scroll(ev ui.InputEvent) bool {
+	if ev.Kind != ui.InputScroll {
+		return false
+	}
+	dx, dy := ev.DX, ev.DY
+	if ev.Mods&ui.Shift != 0 && dx == 0 {
+		dx, dy = dy, 0 // Shift turns a wheel sideways
+	}
+	if ev.Time.Sub(sh.last) > shelfGesture {
+		sh.axis = 0
+	}
+	sh.last = ev.Time
+	if sh.axis == 0 {
+		switch ax, ay := abs32(dx), abs32(dy); {
+		case ax > ay:
+			sh.axis = 1
+		case ay > 0:
+			sh.axis = 2
+		}
+	}
+	if sh.axis != 1 {
+		return false
+	}
+	x := max(0, min(sh.x+dx, sh.max))
+	if x == sh.x {
+		return false // at its end: the swipe goes on, as to go back a page
+	}
+	sh.x = x
+	return true
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 // shelfKey tells shelves apart, for their scroll state: by title and first
@@ -1663,6 +1737,10 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 				})
 			})
 
+			settingsSection(c, s, "Last.fm", func() {
+				settingsCard(c, s, func() { a.lastfmSettings(c, s, st, change) })
+			})
+
 			settingsSection(c, s, tr("settings.sound"), func() {
 				settingsCard(c, s, func() {
 					settingRow(c, s, tr("player.equalizer"), func() {
@@ -1708,6 +1786,74 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 				})
 			})
 		})
+	})
+}
+
+// lastfmSettings connects the Last.fm account, or shows it with the
+// switch that scrobbles to it. Without an API account of the build's own,
+// the user enters theirs first.
+func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st Settings, change func(func(*Settings))) {
+	switch {
+	case st.LastfmSession != "":
+		settingRow(c, s, trf("lastfm.connected", st.LastfmUser), func() {
+			if textButton(c, s, tr("lastfm.disconnect")).Clicked() {
+				lastfm.Disconnect()
+			}
+		})
+		ui.Box(c).Height(1).Background(s.OutlineVariant)
+		settingSwitch(c, s, tr("lastfm.scrobble"), st.Lastfm, func(v bool) {
+			change(func(x *Settings) { x.Lastfm = v })
+		})
+	case lastfm.Connecting():
+		settingRow(c, s, tr("lastfm.waiting"), func() {
+			if textButton(c, s, tr("dialog.cancel")).Clicked() {
+				lastfm.Cancel()
+			}
+		})
+	default:
+		title := tr("lastfm.not_connected")
+		if e := lastfm.Err(); e != "" {
+			title = e
+		}
+		own := !lastfmBuiltIn()
+		if own && !a.lfmFilled {
+			a.lfmKey, a.lfmSecret, a.lfmFilled = st.LastfmKey, st.LastfmSecret, true
+		}
+		key, secret := strings.TrimSpace(a.lfmKey), strings.TrimSpace(a.lfmSecret)
+		settingRow(c, s, title, func() {
+			b := filledButton(c, s, nil, tr("lastfm.connect")).Disabled(own && (key == "" || secret == ""))
+			if b.Clicked() {
+				if own {
+					change(func(x *Settings) { x.LastfmKey, x.LastfmSecret = key, secret })
+				}
+				lastfm.Connect()
+			}
+		})
+		if !own {
+			return
+		}
+		ui.Column(c).Padding(0, 24, 16, 24).Gap(10).Children(func() {
+			lastfmField(c, s, &a.lfmKey, tr("lastfm.api_key"), false)
+			lastfmField(c, s, &a.lfmSecret, tr("lastfm.secret"), true)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				text(c, tr("lastfm.own_key"), bodyMedium, s.OnSurfaceVariant).Grow(1).MinWidth(0)
+				if textButton(c, s, tr("lastfm.get_key")).Clicked() {
+					go mygo.Shell.OpenExternal("https://www.last.fm/api/account/create")
+				}
+			})
+		})
+	}
+}
+
+// lastfmField is one line of the Last.fm API account.
+func lastfmField(c *ui.Context, s *scheme, v *string, label string, secret bool) {
+	ui.Row(c).Height(44).Padding(0, 14).Radius(shapeS).AlignItems(ui.Center).
+		Border(1, s.Outline).Background(s.ContainerHighest).Children(func() {
+		in := ui.TextInputBase(c, v).Grow(1).MinWidth(0).Placeholder(label).
+			PlaceholderColor(s.OnSurfaceVariant).TextColor(s.OnSurface).FontSize(bodyLarge.size).Label(label)
+		if secret {
+			in.Password()
+		}
 	})
 }
 

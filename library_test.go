@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -273,5 +274,62 @@ func TestSaveSongToLibrary(t *testing.T) {
 	tt.Frame()
 	if !slices.Contains(tt.Menu(), "Remove from library") {
 		t.Fatalf("after saving: %q", tt.Menu())
+	}
+}
+
+// A library page is fetched again each time the user goes to it, and shows
+// what it had until the new one comes: an artist followed since is there.
+func TestLibraryPageRefreshesOnVisit(t *testing.T) {
+	settings = &settingsStore{s: defaultSettings()}
+	settings.s.Language = "en"
+	p := testPlayer()
+	player = p
+	a := newNativeApp(p, &API{})
+	a.loggedIn, a.libLoaded = true, true
+	artists := []Item{{Title: "Rick Astley", BrowseID: "UCa", Round: true}}
+	fetches := 0
+	page := func() *Page {
+		return &Page{Sections: []Section{{Kind: SectionGrid, Items: append([]Item(nil), artists...)}}}
+	}
+	a.testUpdates = make(chan func(), 4)
+	var tt *ui.Tester
+	settle := func() bool {
+		select {
+		case fn := <-a.testUpdates:
+			fn()
+		default:
+		}
+		tt.Frame()
+		return true
+	}
+	a.pages["artists"] = &pageLoad{page: page(), fetch: func(context.Context) (*Page, error) {
+		fetches++
+		return page(), nil
+	}}
+	tt = ui.NewTester(a.view, 1100, 700)
+	tt.Frame()
+	if err := tt.Click("Artists"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { settle(); return fetches == 1 && !a.pages["artists"].fresh })
+	if !tt.HasText("Rick Astley") {
+		t.Fatalf("texts %q", tt.Texts())
+	}
+
+	// Followed meanwhile; back to Home and to Artists again.
+	artists = append(artists, Item{Title: "Kate Bush", BrowseID: "UCb", Round: true})
+	if err := tt.Click("Home"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Artists"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { settle(); return fetches == 2 && !a.pages["artists"].fresh })
+	for range 3 {
+		tt.Frame()
+	}
+	if !tt.HasText("Kate Bush") || !tt.HasText("Rick Astley") {
+		t.Fatalf("after the visit, texts %q", tt.Texts())
 	}
 }

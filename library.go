@@ -53,9 +53,13 @@ func (a *nativeApp) notify(msg string) {
 	}
 }
 
-// update runs fn on the main thread, as a background call finishes.
+// update runs fn on the main thread, as a background call finishes;
+// without a window, in tests, it goes to testUpdates, if they take it.
 func (a *nativeApp) update(fn func()) {
 	if a.win == nil {
+		if a.testUpdates != nil {
+			a.testUpdates <- fn
+		}
 		return
 	}
 	a.win.Update(fn)

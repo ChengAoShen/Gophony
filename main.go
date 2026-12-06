@@ -56,6 +56,7 @@ func main() {
 	settings = loadSettings()
 	// Discord follows the player: a new track, a pause, a seek.
 	go discord.run(player)
+	go lastfm.run(player)
 	player.OnChange(func(Change) { discord.update() })
 	mygo.Bind(&Bridge{p: player})
 	mygo.App.SetMenu(appMenu())

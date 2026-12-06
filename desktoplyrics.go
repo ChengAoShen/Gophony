@@ -163,14 +163,17 @@ func (d *desktopLyrics) view(c *ui.Context) {
 		root.DragWindow()
 	}
 	shadow := ui.RGBA(0, 0, 0, 0.85)
+	color := lyricsColor(settings.Get().LyricsColor, snap)
 	root.Children(func() {
 		ui.Column(c).Absolute().Fill().Padding(10, 28).Justify(ui.Center).AlignItems(ui.Center).IgnoreInput(true).Children(func() {
 			// Readable on any wallpaper: white, with a dark halo.
-			text(c, cur, typeStyle{size: 34, weight: 700, line: 42}, ui.RGB(255, 255, 255)).
+			text(c, cur, typeStyle{size: 34, weight: 700, line: 42}, color).
 				SingleLine().Ellipsis("…").TextShadow(0, 1, 6, shadow).TextStroke(1.2, ui.RGBA(0, 0, 0, 0.55))
 		})
-		// Under the pointer: lock (the mouse then goes through) and close.
+		// Under the pointer: the colors, lock (the mouse then goes
+		// through) and close.
 		if plate > 0.01 {
+			lyricsColorPicker(c, snap, plate)
 			ui.Row(c).Absolute().Top(8).Right(10).Gap(2).Opacity(plate).Children(func() {
 				if dockIconButton(c, s, iconLock, tr("player.lock_lyrics"), false, 28, 16).Clicked() {
 					d.setLocked(true)
@@ -182,6 +185,66 @@ func (d *desktopLyrics) view(c *ui.Context) {
 					}
 				}
 			})
+		}
+	})
+}
+
+// lyricsColors are the colors the desktop lyrics come in: light enough to
+// read on a dark halo over any wallpaper.
+var lyricsColors = []struct {
+	ID    string
+	Color ui.Color
+}{
+	{"white", ui.RGB(255, 255, 255)},
+	{"song", ui.Color{}}, // the cover's, lightened
+	{"pink", ui.Hex("#FF8FA3")},
+	{"yellow", ui.Hex("#FFE066")},
+	{"cyan", ui.Hex("#7FE7F2")},
+	{"green", ui.Hex("#9BF08C")},
+}
+
+// lyricsColor is the color of id, for the song of snap.
+func lyricsColor(id string, snap Snapshot) ui.Color {
+	if id == "song" {
+		seed := youtubeSeed
+		if snap.HasSeed {
+			seed = ui.RGB(snap.ArtSeed[0], snap.ArtSeed[1], snap.ArtSeed[2])
+		}
+		// The dark scheme's primary: the cover's hue, light.
+		return cachedScheme(seed, true).Primary
+	}
+	for _, c := range lyricsColors {
+		if c.ID == id && id != "song" {
+			return c.Color
+		}
+	}
+	return lyricsColors[0].Color
+}
+
+// lyricsColorPicker is a dot for each color, at the top left of the
+// plate: a click colors the lyrics.
+func lyricsColorPicker(c *ui.Context, snap Snapshot, plate float32) {
+	cur := settings.Get().LyricsColor
+	if cur == "" {
+		cur = "white"
+	}
+	ui.Row(c).Absolute().Top(12).Left(14).Gap(6).Opacity(plate).Children(func() {
+		for _, lc := range lyricsColors {
+			on := lc.ID == cur
+			dot := ui.ButtonBase(c.Key("color-"+lc.ID)).Size(20, 20).Radius(10).
+				Justify(ui.Center).AlignItems(ui.Center).Label(tr("lyrics.color_" + lc.ID)).FocusRing(false)
+			if on {
+				dot.Border(2, ui.RGBA(255, 255, 255, 0.9))
+			} else if dot.Hovered() {
+				dot.Border(2, ui.RGBA(255, 255, 255, 0.45))
+			}
+			id := lc.ID
+			dot.Children(func() {
+				ui.Box(c).Size(12, 12).Radius(6).Background(lyricsColor(id, snap))
+			})
+			if dot.Clicked() {
+				settings.Change(func(s *Settings) { s.LyricsColor = id })
+			}
 		}
 	})
 }

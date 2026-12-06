@@ -27,6 +27,19 @@ type Settings struct {
 	MiniPlayerOnTop bool `json:"miniPlayerOnTop"`
 	// Discord shows what is playing on the user's Discord profile.
 	Discord bool `json:"discord"`
+	// Lastfm scrobbles to the Last.fm account of LastfmSession, the
+	// session Last.fm gave once the user allowed Gophony, as LastfmUser.
+	Lastfm        bool   `json:"lastfm"`
+	LastfmSession string `json:"lastfmSession,omitempty"`
+	LastfmUser    string `json:"lastfmUser,omitempty"`
+	// LastfmKey and LastfmSecret are the user's own Last.fm API account,
+	// for a build without one of its own.
+	LastfmKey    string `json:"lastfmKey,omitempty"`
+	LastfmSecret string `json:"lastfmSecret,omitempty"`
+
+	// LyricsColor is the color of the desktop lyrics: one of
+	// lyricsColors' IDs, "song" for the cover's.
+	LyricsColor string `json:"lyricsColor,omitempty"`
 
 	// Appearance is "system", "light" or "dark".
 	Appearance string `json:"appearance"`
@@ -49,6 +62,7 @@ func defaultSettings() Settings {
 		GlobalShortcuts: true,
 		MiniPlayerOnTop: true,
 		Discord:         true,
+		Lastfm:          true,
 		Appearance:      "system",
 		Language:        "auto",
 		EQPreset:        "flat",
