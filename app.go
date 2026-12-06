@@ -48,7 +48,7 @@ type nativeApp struct {
 	acct      ytm.AccountSettings // the account's settings, for Settings; Quality 0 until known
 	acctAsked bool                // asked for them already
 	// lib is what the song menus and the playlist dialog keep
-	// (library.go).
+	// (ui_library.go).
 	lib libraryState
 	// The Last.fm API account typed in Settings, before it is saved.
 	lfmKey, lfmSecret string
