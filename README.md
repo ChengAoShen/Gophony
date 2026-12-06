@@ -174,6 +174,7 @@ Where things are:
 - Designed following [Material Design 3](https://m3.material.io). Icons are [Material Icons](https://github.com/google/material-design-icons) (Apache License 2.0).
 - The app icon is an original illustration made for Gophony.
 - Synced lyrics powered by [LRCLIB](https://lrclib.net).
+- This project recognizes and supports the [LINUX DO community](https://linux.do/). Thanks to LINUX DO for giving developers a place to share technical knowledge and open source work.
 - Gophony is an **unofficial** open-source app, not affiliated with, endorsed by, or sponsored by Google or YouTube. YouTube, YouTube Music, Gemini, and Material Design are trademarks of Google LLC; Apple Music is a trademark of Apple Inc. You need your own YouTube Music account; Gophony plays music exclusively through YouTube Music's official web player.
 
 ## License

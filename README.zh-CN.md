@@ -174,6 +174,7 @@ go tool mygo build -platform darwin/arm64,darwin/amd64,windows/amd64,linux/amd64
 - 基于 Google 开放设计系统 [Material Design 3](https://m3.material.io) 设计；图标采用 [Material Icons](https://github.com/google/material-design-icons)（Apache License 2.0）。
 - 应用图标为 Gophony 原创插画。
 - 同步歌词由 [LRCLIB](https://lrclib.net) 提供。
+- 本项目认可并支持 [LINUX DO 社区](https://linux.do/)，感谢它为开发者提供技术交流与开源分享的平台。
 - Gophony 是**非官方**开源项目，与 Google、YouTube 无任何关联，也未获得其认可或赞助。YouTube、YouTube Music、Gemini、Material Design 为 Google LLC 商标，Apple Music 为 Apple Inc. 商标。使用本应用需要你自己的 YouTube Music 账号；音乐播放完全通过 YouTube Music 官方网页播放器完成。
 
 ## 许可
