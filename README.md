@@ -95,7 +95,7 @@ Gophony is written in pure Go with [MyGo](https://github.com/egoist/mygo)—no E
 - **Native UI**: Drawn directly on the GPU with custom Material 3 tokens, CIELAB LCh tonal palettes (`ui_palette.go`), spring animations, and virtualized lists.
 - **Catalog & Library**: Fetched from YouTube Music's own web API using your authenticated session.
 - **Audio Playback**: Powered by YouTube Music's official web player inside a hidden system WebView. Nothing is downloaded, ripped, or re-encoded—Premium Opus quality, DRM, radio, and history work exactly as Google serves them.
-- **JS Bridge & Web Audio EQ**: A tiny injected bridge (`inject/bridge.js`) forwards playback controls, shims `navigator.mediaSession` to prevent duplicate OS entries, and applies the 10-band Web Audio EQ + limiter.
+- **JS Bridge & Web Audio EQ**: A tiny injected bridge (`internal/app/inject/bridge.js`) forwards playback controls, shims `navigator.mediaSession` to prevent duplicate OS entries, and applies the 10-band Web Audio EQ + limiter.
 - **Lyrics**: Synced lyrics come from [LRCLIB](https://lrclib.net) (sending only title, artist, album, and duration), falling back to YouTube Music's own lyrics.
 
 ## Keyboard shortcuts
@@ -152,14 +152,14 @@ Where things are:
 
 | Path | What |
 |---|---|
-| `main.go`, `app.go`, `player.go` | Startup, app state, and the player that drives the hidden YouTube Music page |
-| `ui_*.go` | The interface: window, sidebar, player bar, pages, Now Playing, settings, mini player |
-| `services.go`, `system.go`, `tray.go` | Discord, Last.fm, media keys, notifications, tray |
+| `main.go` | Starts the app |
+| `internal/app` | The app: startup, the player that drives the hidden YouTube Music page, and the interface (`ui_*.go`: window, sidebar, player bar, pages, Now Playing, settings, mini player), tray, media keys and notifications |
+| `internal/app/inject` | The script and styles put into the YouTube Music page |
 | `internal/ytm` | YouTube Music's API: pages, search, library, comments, links |
 | `internal/lyrics` | Lyrics from LRCLIB and YouTube Music |
 | `internal/lastfm`, `internal/discord` | Scrobbling and the Discord status |
 | `internal/config`, `internal/i18n` | Settings, and the five languages |
-| `inject/` | The script that bridges the YouTube Music page |
+| `site/` | The website |
 
 ## Roadmap
 

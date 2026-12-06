@@ -11,5 +11,9 @@
     "categories": ["AudioVideo", "Audio", "Player"],
     "command": "gophony"
   },
-  "resourcesExclude": ["icon-source.jpg"]
+  "resourcesExclude": ["icon-source.jpg"],
+  "updates": {
+    "publicKey": "sjt0b2QCpdk5zASQ6Q3+VMqliXbuLqk0N+umciz6wz4=",
+    "github": "ChengAoShen/gophony"
+  }
 }

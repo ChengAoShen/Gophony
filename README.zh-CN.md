@@ -95,7 +95,7 @@ Gophony 使用纯 Go 和 [MyGo](https://github.com/egoist/mygo) 构建——不�
 - **原生界面**：由程序直接在 GPU 上绘制，配套自研的 Material 3 设计令牌、CIELAB LCh 色调板生成器（`ui_palette.go`）、弹簧动效与虚拟列表。
 - **页面数据**：使用你的登录态直接请求 YouTube Music 官方网页接口。
 - **音频播放**：由隐藏的系统 WebView 运行 YouTube Music 官方网页播放器完成。不抓流、不下载、不二次编码——Premium 高码率 Opus、DRM、电台队列和播放历史都与官方完全一致，YouTube 改格式也不会失效。
-- **轻量桥接与 EQ**：极简注入脚本（`inject/bridge.js`）负责指令同步、接管 `navigator.mediaSession` 避免系统重复显示，并在 Web Audio 层实现十段均衡器与限幅器。
+- **轻量桥接与 EQ**：极简注入脚本（`internal/app/inject/bridge.js`）负责指令同步、接管 `navigator.mediaSession` 避免系统重复显示，并在 Web Audio 层实现十段均衡器与限幅器。
 - **同步歌词**：优先从开放歌词库 [LRCLIB](https://lrclib.net) 获取同步歌词（仅发送曲名、歌手、专辑与时长），无匹配时回退到 YouTube Music 自带歌词。
 
 ## 快捷键
@@ -152,14 +152,14 @@ go tool mygo build -platform darwin/arm64,darwin/amd64,windows/amd64,linux/amd64
 
 | 路径 | 内容 |
 |---|---|
-| `main.go`、`app.go`、`player.go` | 启动、应用状态，以及驱动隐藏 YouTube Music 网页的播放器 |
-| `ui_*.go` | 界面：窗口、侧边栏、播放栏、各页面、正在播放、设置、迷你播放器 |
-| `services.go`、`system.go`、`tray.go` | Discord、Last.fm、媒体键、通知、托盘 |
+| `main.go` | 启动入口 |
+| `internal/app` | 应用本体：启动、驱动隐藏 YouTube Music 网页的播放器，以及界面（`ui_*.go`：窗口、侧边栏、播放栏、各页面、正在播放、设置、迷你播放器）、托盘、媒体键和通知 |
+| `internal/app/inject` | 注入 YouTube Music 网页的脚本和样式 |
 | `internal/ytm` | YouTube Music 接口：页面、搜索、资料库、评论、链接 |
 | `internal/lyrics` | 歌词（LRCLIB 与 YouTube Music） |
 | `internal/lastfm`、`internal/discord` | Last.fm 记录与 Discord 状态 |
 | `internal/config`、`internal/i18n` | 设置与五种语言 |
-| `inject/` | 连接 YouTube Music 网页的脚本 |
+| `site/` | 官网 |
 
 ## 路线图
 

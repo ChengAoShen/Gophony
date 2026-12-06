@@ -28,7 +28,7 @@ jobs:
       - name: Check formatting
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: Check bridge.js
-        run: node --check inject/bridge.js
+        run: node --check internal/app/inject/bridge.js
       - name: Vet and test
         # Muted: the tests never make sound (GOPHONY_DEBUG); TestBridge*
         # catch duplicate or missing page commands.
@@ -112,6 +112,11 @@ jobs:
             mygo.json > mygo.json.tmp && mv mygo.json.tmp mygo.json
 
       - name: Build
+        # The key signs the updates installed apps download (update-*.json,
+        # the archives and the deltas); without it the build makes none.
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: go tool mygo build -platform "${{ matrix.platform }}"
 
       - name: Upload to the draft release
@@ -119,7 +124,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(find build -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \))
+          files=$(find build -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.delta' -o -name 'update-*.json' \))
           for i in 1 2 3 4 5 6; do gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 && break; sleep 10; done
           gh release upload "$GITHUB_REF_NAME" $files --clobber
 
