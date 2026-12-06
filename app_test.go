@@ -184,14 +184,6 @@ func TestNativeUIInteractions(t *testing.T) {
 	}
 }
 
-// englishSettings are the default settings, in English, as most tests
-// read the app's words in it.
-func englishSettings() config.Settings {
-	s := config.Default()
-	s.Language = "en"
-	return s
-}
-
 func TestPaletteSchemes(t *testing.T) {
 	light := cachedScheme(ui.Hex("#E8264A"), false)
 	dark := cachedScheme(ui.Hex("#E8264A"), true)

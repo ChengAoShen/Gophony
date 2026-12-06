@@ -1,4 +1,10 @@
-package main
+// Package lastfm records what the user listens to ("scrobbles") on their
+// Last.fm profile, and shows the song playing now there. The user connects
+// their account once, in Settings: Gophony opens Last.fm's page that asks
+// them to allow it, and keeps the session Last.fm then gives. A song
+// counts once it has played for half its length or four minutes, whichever
+// comes first, and only if it is longer than 30 seconds, as Last.fm asks.
+package lastfm
 
 import (
 	"crypto/md5"
@@ -6,7 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"gophony/internal/config"
+	"gophony/internal/i18n"
 	"log"
 	"net/http"
 	"net/url"
@@ -14,57 +20,32 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/egoist/mygo"
 )
-
-// Last.fm records what the user listens to ("scrobbles") on their Last.fm
-// profile, and shows the song playing now there. The user connects their
-// account once, in Settings: Gophony opens Last.fm's page that asks them
-// to allow it, and keeps the session Last.fm then gives. A song counts
-// once it has played for half its length or four minutes, whichever comes
-// first, and only if it is longer than 30 seconds, as Last.fm asks.
 
 // Gophony's API account at Last.fm (last.fm/api/account). A desktop app
 // can't keep the secret from its users; Last.fm knows, and only signs
 // requests with it. Last.fm gives API accounts to its Pro subscribers
 // only: without one here, the user enters their own in Settings.
 const (
-	lastfmAPIKey = ""
-	lastfmSecret = ""
+	apiKey    = ""
+	apiSecret = ""
 )
 
-const lastfmEndpoint = "https://ws.audioscrobbler.com/2.0/"
+const endpoint = "https://ws.audioscrobbler.com/2.0/"
 
-// lastfmBuiltIn reports whether this build has an API account.
-func lastfmBuiltIn() bool { return lastfmAPIKey != "" && lastfmSecret != "" }
+// BuiltIn reports whether this build has an API account.
+func BuiltIn() bool { return apiKey != "" && apiSecret != "" }
 
-// lastfmCredentials is the API account in use: the build's, or else the
-// one the user entered.
-func lastfmCredentials() (key, secret string) {
-	if lastfmBuiltIn() {
-		return lastfmAPIKey, lastfmSecret
-	}
-	s := settings.Get()
-	return s.LastfmKey, s.LastfmSecret
-}
-
-// lastfmAvailable reports whether there is an API account to use.
-func lastfmAvailable() bool {
-	key, secret := lastfmCredentials()
-	return key != "" && secret != ""
-}
-
-type lastfmError struct {
+type apiError struct {
 	Code    int    `json:"error"`
 	Message string `json:"message"`
 }
 
-func (e *lastfmError) Error() string { return fmt.Sprintf("last.fm %d: %s", e.Code, e.Message) }
+func (e *apiError) Error() string { return fmt.Sprintf("last.fm %d: %s", e.Code, e.Message) }
 
-// lastfmSign signs params as Last.fm asks: every parameter but format,
+// sign signs params as Last.fm asks: every parameter but format,
 // sorted by name, name and value run together, then the secret, as MD5.
-func lastfmSign(params url.Values, secret string) string {
+func sign(params url.Values, secret string) string {
 	keys := make([]string, 0, len(params))
 	for k := range params {
 		if k != "format" && k != "callback" {
@@ -82,25 +63,22 @@ func lastfmSign(params url.Values, secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-type lastfmClient struct {
+type client struct {
 	http     *http.Client
 	endpoint string
-	key      string
-	secret   string
+	// creds is the API account to sign with.
+	creds func() (key, secret string)
 }
 
 // call runs method, signed, and decodes its answer into out.
-func (c *lastfmClient) call(method string, params url.Values, out any) error {
+func (c *client) call(method string, params url.Values, out any) error {
 	if params == nil {
 		params = url.Values{}
 	}
-	key, secret := c.key, c.secret
-	if key == "" {
-		key, secret = lastfmCredentials()
-	}
+	key, secret := c.creds()
 	params.Set("method", method)
 	params.Set("api_key", key)
-	params.Set("api_sig", lastfmSign(params, secret))
+	params.Set("api_sig", sign(params, secret))
 	params.Set("format", "json")
 	resp, err := c.http.PostForm(c.endpoint, params)
 	if err != nil {
@@ -111,7 +89,7 @@ func (c *lastfmClient) call(method string, params url.Values, out any) error {
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
 		return fmt.Errorf("last.fm %s: %s", method, resp.Status)
 	}
-	var e lastfmError
+	var e apiError
 	if json.Unmarshal(raw, &e) == nil && e.Code != 0 {
 		return &e
 	}
@@ -121,22 +99,22 @@ func (c *lastfmClient) call(method string, params url.Values, out any) error {
 	return nil
 }
 
-func lastfmCode(err error) int {
-	var e *lastfmError
+func code(err error) int {
+	var e *apiError
 	if errors.As(err, &e) {
 		return e.Code
 	}
 	return 0
 }
 
-// lastfmTrack is a song as Last.fm takes it.
-type lastfmTrack struct {
+// track is a song as Last.fm takes it.
+type track struct {
 	Artist, Title, Album string
 	Duration             float64 // seconds
 	Started              time.Time
 }
 
-func (t lastfmTrack) values(session string) url.Values {
+func (t track) values(session string) url.Values {
 	v := url.Values{"artist": {t.Artist}, "track": {t.Title}, "sk": {session}}
 	if t.Album != "" {
 		v.Set("album", t.Album)
@@ -147,18 +125,44 @@ func (t lastfmTrack) values(session string) url.Values {
 	return v
 }
 
-// lastfmScrobbles reports whether a track of duration seconds counts once
+// scrobbles reports whether a track of duration seconds counts once
 // played for played seconds.
-func lastfmScrobbles(duration, played float64) bool {
+func scrobbles(duration, played float64) bool {
 	if duration <= 30 {
 		return false
 	}
 	return played >= min(duration/2, 240)
 }
 
-// lastfmScrobbler follows the player and the account.
-type lastfmScrobbler struct {
-	client *lastfmClient
+// Hooks are what a Scrobbler asks of the app.
+type Hooks struct {
+	// Credentials is the user's own API account, for a build without one.
+	Credentials func() (key, secret string)
+	// SetSession keeps the session Last.fm gave, as user; ("", "") forgets
+	// it.
+	SetSession func(key, user string)
+	// Changed tells the app to show the connection anew.
+	Changed func()
+	// Open opens url in the browser.
+	Open func(url string)
+}
+
+// Play is what the player plays, as a scrobble takes it.
+type Play struct {
+	// Key tells one play of a song from another.
+	Key                  string
+	Title, Artist, Album string
+	Position, Duration   float64 // seconds; Position as of now
+	Playing, Buffering   bool
+	// Ad is an ad playing; Settled is the song's names being final, as
+	// they are a moment after it starts.
+	Ad, Settled bool
+}
+
+// Scrobbler follows the player and the account.
+type Scrobbler struct {
+	client *client
+	hooks  Hooks
 
 	mu      sync.Mutex
 	pending string // the token of a connection the user is asked to allow
@@ -166,46 +170,73 @@ type lastfmScrobbler struct {
 
 	// The track being listened to, from the player's goroutine only.
 	key       string
-	track     lastfmTrack
+	track     track
 	played    float64
 	lastPos   float64
 	lastTick  time.Time
 	announced bool
 	scrobbled bool
-	queue     []lastfmTrack // scrobbles Last.fm couldn't take yet
+	queue     []track // scrobbles Last.fm couldn't take yet
 }
 
-// lastfm's client takes the API account of lastfmCredentials.
-var lastfm = &lastfmScrobbler{client: &lastfmClient{
-	http:     &http.Client{Timeout: 10 * time.Second},
-	endpoint: lastfmEndpoint,
-}}
+// New is a scrobbler of the account the hooks keep.
+func New(h Hooks) *Scrobbler { return NewAt(endpoint, h) }
+
+// NewAt is New, with Last.fm's API at url, as tests want.
+func NewAt(url string, h Hooks) *Scrobbler {
+	l := &Scrobbler{hooks: h}
+	l.client = &client{http: &http.Client{Timeout: 10 * time.Second}, endpoint: url, creds: l.credentials}
+	return l
+}
+
+// credentials is the API account in use: the build's, or else the one the
+// user entered.
+func (l *Scrobbler) credentials() (key, secret string) {
+	if BuiltIn() {
+		return apiKey, apiSecret
+	}
+	if l.hooks.Credentials == nil {
+		return "", ""
+	}
+	return l.hooks.Credentials()
+}
+
+// Available reports whether there is an API account to use.
+func (l *Scrobbler) Available() bool {
+	key, secret := l.credentials()
+	return key != "" && secret != ""
+}
 
 // Connecting reports whether the user is being asked to allow Gophony.
-func (l *lastfmScrobbler) Connecting() bool {
+func (l *Scrobbler) Connecting() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.pending != ""
 }
 
-func (l *lastfmScrobbler) Err() string {
+// Err is why connecting failed, to show, or "".
+func (l *Scrobbler) Err() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.err
 }
 
-func lastfmRedraw() {
-	mygo.RunOnMain(func() {
-		if mainWin != nil {
-			mainWin.Invalidate()
-		}
-	})
+func (l *Scrobbler) changed() {
+	if l.hooks.Changed != nil {
+		l.hooks.Changed()
+	}
+}
+
+func (l *Scrobbler) setSession(key, user string) {
+	if l.hooks.SetSession != nil {
+		l.hooks.SetSession(key, user)
+	}
 }
 
 // Connect asks Last.fm for a token, opens the page where the user allows
 // Gophony, and waits for them to, for up to five minutes.
-func (l *lastfmScrobbler) Connect() {
-	if !lastfmAvailable() || l.Connecting() {
+func (l *Scrobbler) Connect() {
+	if !l.Available() || l.Connecting() {
 		return
 	}
 	go func() {
@@ -214,9 +245,9 @@ func (l *lastfmScrobbler) Connect() {
 		}
 		if err := l.client.call("auth.getToken", nil, &tok); err != nil || tok.Token == "" {
 			log.Println("last.fm: token:", err)
-			msg := tr("lastfm.failed")
-			if code := lastfmCode(err); code == 10 || code == 13 || code == 26 {
-				msg = tr("lastfm.bad_key") // invalid key, signature or suspended key
+			msg := i18n.T("lastfm.failed")
+			if code := code(err); code == 10 || code == 13 || code == 26 {
+				msg = i18n.T("lastfm.bad_key") // invalid key, signature or suspended key
 			}
 			l.fail(msg)
 			return
@@ -224,9 +255,11 @@ func (l *lastfmScrobbler) Connect() {
 		l.mu.Lock()
 		l.pending, l.err = tok.Token, ""
 		l.mu.Unlock()
-		lastfmRedraw()
-		key, _ := lastfmCredentials()
-		mygo.Shell.OpenExternal("https://www.last.fm/api/auth/?api_key=" + url.QueryEscape(key) + "&token=" + url.QueryEscape(tok.Token))
+		l.changed()
+		key, _ := l.credentials()
+		if l.hooks.Open != nil {
+			l.hooks.Open("https://www.last.fm/api/auth/?api_key=" + url.QueryEscape(key) + "&token=" + url.QueryEscape(tok.Token))
+		}
 
 		deadline := time.Now().Add(5 * time.Minute)
 		for time.Now().Before(deadline) {
@@ -244,70 +277,70 @@ func (l *lastfmScrobbler) Connect() {
 				} `json:"session"`
 			}
 			err := l.client.call("auth.getSession", url.Values{"token": {tok.Token}}, &sess)
-			if code := lastfmCode(err); code == 14 || code == 16 {
+			if code := code(err); code == 14 || code == 16 {
 				continue // not allowed yet
 			}
 			if err != nil || sess.Session.Key == "" {
 				log.Println("last.fm: session:", err)
-				l.fail(tr("lastfm.failed"))
+				l.fail(i18n.T("lastfm.failed"))
 				return
 			}
-			settings.Change(func(s *config.Settings) {
-				s.LastfmSession, s.LastfmUser, s.Lastfm = sess.Session.Key, sess.Session.Name, true
-			})
+			l.setSession(sess.Session.Key, sess.Session.Name)
 			l.mu.Lock()
 			l.pending = ""
 			l.mu.Unlock()
-			lastfmRedraw()
+			l.changed()
 			return
 		}
 		l.fail("")
 	}()
 }
 
-func (l *lastfmScrobbler) fail(msg string) {
+func (l *Scrobbler) fail(msg string) {
 	l.mu.Lock()
 	l.pending, l.err = "", msg
 	l.mu.Unlock()
-	lastfmRedraw()
+	l.changed()
 }
 
 // Cancel stops waiting for the user to allow Gophony.
-func (l *lastfmScrobbler) Cancel() { l.fail("") }
+func (l *Scrobbler) Cancel() { l.fail("") }
 
 // Disconnect forgets the session.
-func (l *lastfmScrobbler) Disconnect() {
-	settings.Change(func(s *config.Settings) { s.LastfmSession, s.LastfmUser = "", "" })
+func (l *Scrobbler) Disconnect() {
+	l.setSession("", "")
 	l.fail("")
 }
 
-// run follows the player from a goroutine of its own.
-func (l *lastfmScrobbler) run(p *Player) {
+// Run follows the player from a goroutine of its own, once a second: now
+// is what plays, and the session of the account to scrobble to, or "" to
+// scrobble nothing.
+func (l *Scrobbler) Run(now func() (Play, string)) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	for range t.C {
-		s := settings.Get()
-		if !lastfmAvailable() || s.LastfmSession == "" || !s.Lastfm {
+		play, session := now()
+		if !l.Available() || session == "" {
 			l.key = ""
 			continue
 		}
-		l.tick(p.Snapshot(), time.Now(), s.LastfmSession)
+		l.tick(play, time.Now(), session)
 	}
 }
 
 // tick takes the player's state at now.
-func (l *lastfmScrobbler) tick(snap Snapshot, now time.Time, session string) {
+func (l *Scrobbler) tick(snap Play, now time.Time, session string) {
 	if snap.Ad || snap.Title == "" || snap.Artist == "" {
 		l.lastTick = now
 		return
 	}
-	if settled, _ := snap.MetaSettled(); !settled {
+	if !snap.Settled {
 		return
 	}
-	pos := snap.Now()
-	if key := snap.Key(); key != l.key {
+	pos := snap.Position
+	if key := snap.Key; key != l.key {
 		l.key = key
-		l.track = lastfmTrack{Artist: snap.Artist, Title: snap.Title, Album: snap.Album, Duration: snap.Duration, Started: now.Add(-time.Duration(pos * float64(time.Second)))}
+		l.track = track{Artist: snap.Artist, Title: snap.Title, Album: snap.Album, Duration: snap.Duration, Started: now.Add(-time.Duration(pos * float64(time.Second)))}
 		l.played, l.announced, l.scrobbled = 0, false, false
 	} else if l.scrobbled && pos < 10 && l.lastPos > pos+30 {
 		// The same song again, from the start: it counts again.
@@ -323,13 +356,13 @@ func (l *lastfmScrobbler) tick(snap Snapshot, now time.Time, session string) {
 
 	if snap.Playing && !l.announced {
 		l.announced = true
-		go func(t lastfmTrack) {
+		go func(t track) {
 			if err := l.client.call("track.updateNowPlaying", t.values(session), nil); err != nil {
 				l.sessionError(err)
 			}
 		}(l.track)
 	}
-	if !l.scrobbled && lastfmScrobbles(l.track.Duration, l.played) {
+	if !l.scrobbled && scrobbles(l.track.Duration, l.played) {
 		l.scrobbled = true
 		l.queue = append(l.queue, l.track)
 		l.flush(session)
@@ -337,7 +370,7 @@ func (l *lastfmScrobbler) tick(snap Snapshot, now time.Time, session string) {
 }
 
 // flush sends the scrobbles waiting, up to 50 at a time, as Last.fm takes.
-func (l *lastfmScrobbler) flush(session string) {
+func (l *Scrobbler) flush(session string) {
 	batch := l.queue[:min(len(l.queue), 50)]
 	v := url.Values{"sk": {session}}
 	for i, t := range batch {
@@ -353,7 +386,7 @@ func (l *lastfmScrobbler) flush(session string) {
 		}
 	}
 	err := l.client.call("track.scrobble", v, nil)
-	switch code := lastfmCode(err); {
+	switch code := code(err); {
 	case err == nil:
 		l.queue = l.queue[len(batch):]
 	case code == 11 || code == 16 || code == 29 || code == 0:
@@ -372,10 +405,10 @@ func (l *lastfmScrobbler) flush(session string) {
 
 // sessionError forgets a session Last.fm no longer takes (the user
 // revoked it), so Settings asks to connect again.
-func (l *lastfmScrobbler) sessionError(err error) {
-	if lastfmCode(err) == 9 {
+func (l *Scrobbler) sessionError(err error) {
+	if code(err) == 9 {
 		log.Println("last.fm: session revoked")
-		settings.Change(func(s *config.Settings) { s.LastfmSession, s.LastfmUser = "", "" })
-		lastfmRedraw()
+		l.setSession("", "")
+		l.changed()
 	}
 }

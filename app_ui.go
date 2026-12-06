@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"gophony/internal/config"
 	"gophony/internal/i18n"
+	"gophony/internal/lastfm"
 	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"image"
@@ -1790,25 +1791,25 @@ func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st config.Settings,
 	case st.LastfmSession != "":
 		settingRow(c, s, trf("lastfm.connected", st.LastfmUser), func() {
 			if textButton(c, s, tr("lastfm.disconnect")).Clicked() {
-				lastfm.Disconnect()
+				scrobbler.Disconnect()
 			}
 		})
 		ui.Box(c).Height(1).Background(s.OutlineVariant)
 		settingSwitch(c, s, tr("lastfm.scrobble"), st.Lastfm, func(v bool) {
 			change(func(x *config.Settings) { x.Lastfm = v })
 		})
-	case lastfm.Connecting():
+	case scrobbler.Connecting():
 		settingRow(c, s, tr("lastfm.waiting"), func() {
 			if textButton(c, s, tr("dialog.cancel")).Clicked() {
-				lastfm.Cancel()
+				scrobbler.Cancel()
 			}
 		})
 	default:
 		title := tr("lastfm.not_connected")
-		if e := lastfm.Err(); e != "" {
+		if e := scrobbler.Err(); e != "" {
 			title = e
 		}
-		own := !lastfmBuiltIn()
+		own := !lastfm.BuiltIn()
 		if own && !a.lfmFilled {
 			a.lfmKey, a.lfmSecret, a.lfmFilled = st.LastfmKey, st.LastfmSecret, true
 		}
@@ -1819,7 +1820,7 @@ func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st config.Settings,
 				if own {
 					change(func(x *config.Settings) { x.LastfmKey, x.LastfmSecret = key, secret })
 				}
-				lastfm.Connect()
+				scrobbler.Connect()
 			}
 		})
 		if !own {
