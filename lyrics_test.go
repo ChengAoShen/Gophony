@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -148,5 +151,37 @@ func TestTrackNames(t *testing.T) {
 	title, artist, album := trackNames(out, "wGCHdoxR-cM")
 	if title != "青花" || artist != "周传雄" || album != "蓝色土耳其" {
 		t.Fatalf("names = %q, %q, %q", title, artist, album)
+	}
+}
+
+// LRCLIB's match for a track may have plain lyrics only while another of
+// its versions is synced: the synced one is taken.
+func TestLyricsPreferSynced(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/get":
+			w.Write([]byte(`{"trackName":"晴天","artistName":"周杰伦","duration":269,"plainLyrics":"故事的小黄花"}`))
+		case "/search":
+			if r.URL.Query().Get("q") != "" {
+				w.Write([]byte(`[]`))
+				return
+			}
+			w.Write([]byte(`[
+				{"trackName":"晴天","artistName":"周杰伦","duration":269,"plainLyrics":"故事的小黄花"},
+				{"trackName":"晴天","artistName":"周杰伦","duration":269,"syncedLyrics":"[00:29.00] gu shi de xiao huang hua"},
+				{"trackName":"晴天","artistName":"周杰伦","duration":300,"syncedLyrics":"[00:29.00] 另一首"},
+				{"trackName":"晴天","artistName":"周杰伦","duration":270,"syncedLyrics":"[00:29.00] 故事的小黄花"}
+			]`))
+		}
+	}))
+	defer srv.Close()
+	old := lrclibBase
+	lrclibBase = srv.URL
+	defer func() { lrclibBase = old }()
+
+	s := TrackState{Title: "晴天", Artist: "周杰伦", Duration: 269}
+	l, err := lrclib(context.Background(), s, true, true)
+	if err != nil || !l.Synced || l.Lines[0].Text != "故事的小黄花" {
+		t.Fatalf("lyrics = %+v, %v; want the synced ones in Chinese", l, err)
 	}
 }

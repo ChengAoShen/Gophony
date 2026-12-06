@@ -136,6 +136,9 @@ func (rec lrcRecord) romanized(cjk bool) bool {
 	return strings.TrimSpace(text) != "" && cjk && !hasCJK(text)
 }
 
+// lrclibBase is LRCLIB's API.
+var lrclibBase = "https://lrclib.net/api"
+
 var lyricsClient = &http.Client{Timeout: 8 * time.Second}
 
 type lrcRecord struct {
@@ -161,35 +164,42 @@ func lrclib(ctx context.Context, s TrackState, original, cjk bool) (*Lyrics, err
 	if s.Duration > 0 {
 		q.Set("duration", strconv.Itoa(int(math.Round(s.Duration))))
 	}
+	usable := func(r lrcRecord) bool {
+		if r.Instrumental || r.SyncedLyrics == "" && r.PlainLyrics == "" {
+			return false
+		}
+		if s.Duration > 0 && r.Duration > 0 && math.Abs(r.Duration-s.Duration) > 4 {
+			return false
+		}
+		return !original || !r.romanized(cjk)
+	}
 	var rec lrcRecord
-	err := getJSON(ctx, "https://lrclib.net/api/get?"+q.Encode(), &rec)
-	if err != nil || (rec.SyncedLyrics == "" && rec.PlainLyrics == "") || original && rec.romanized(cjk) {
-		// Search, for a title spelled a little differently, and take the
-		// closest in length.
-		var recs []lrcRecord
-		q := url.Values{"track_name": {s.Title}, "artist_name": {artist}}
-		if err := getJSON(ctx, "https://lrclib.net/api/search?"+q.Encode(), &recs); err != nil {
-			return nil, err
+	err := getJSON(ctx, lrclibBase+"/get?"+q.Encode(), &rec)
+	if err != nil || !usable(rec) || rec.SyncedLyrics == "" {
+		// The match has no synced lyrics, or none of use: search, for a
+		// title spelled a little differently, and take synced lyrics over
+		// plain ones; then search the words of the title and artist.
+		got := usable(rec) && err == nil
+		for _, q := range []url.Values{
+			{"track_name": {s.Title}, "artist_name": {artist}},
+			{"q": {s.Title + " " + artist}},
+		} {
+			var recs []lrcRecord
+			if err := getJSON(ctx, lrclibBase+"/search?"+q.Encode(), &recs); err != nil {
+				continue
+			}
+			for _, r := range recs {
+				if usable(r) && (!got || r.SyncedLyrics != "" && rec.SyncedLyrics == "") {
+					rec, got = r, true
+				}
+			}
+			if got && rec.SyncedLyrics != "" {
+				break
+			}
 		}
-		best := -1
-		for i, r := range recs {
-			if r.SyncedLyrics == "" && r.PlainLyrics == "" {
-				continue
-			}
-			if s.Duration > 0 && math.Abs(r.Duration-s.Duration) > 4 {
-				continue
-			}
-			if original && r.romanized(cjk) {
-				continue
-			}
-			if best < 0 || (r.SyncedLyrics != "" && recs[best].SyncedLyrics == "") {
-				best = i
-			}
-		}
-		if best < 0 {
+		if !got {
 			return nil, errNoLyrics
 		}
-		rec = recs[best]
 	}
 	if rec.SyncedLyrics != "" {
 		if lines := parseLRC(rec.SyncedLyrics); len(lines) > 0 {
@@ -342,7 +352,7 @@ func lyricsVersions(ctx context.Context, api *API, s TrackState) ([]LyricsVersio
 			artist := strings.TrimSpace(strings.Split(t.Artist, " • ")[0])
 			var got []lrcRecord
 			q := url.Values{"track_name": {t.Title}, "artist_name": {artist}}
-			if err := getJSON(ctx, "https://lrclib.net/api/search?"+q.Encode(), &got); err != nil {
+			if err := getJSON(ctx, lrclibBase+"/search?"+q.Encode(), &got); err != nil {
 				lrcErr = err
 			}
 			recs = append(recs, got...)
