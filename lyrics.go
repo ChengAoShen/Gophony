@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Lyrics are a track's words: lines with the time each starts at when
@@ -236,4 +237,117 @@ func walk(o any, fn func(obj) bool) bool {
 // the first.
 func (l *Lyrics) lineAt(t float64) int {
 	return sort.Search(len(l.Lines), func(i int) bool { return l.Lines[i].At > t }) - 1
+}
+
+// LyricsVersion is one of a track's lyrics, for the user to pick when the
+// one chosen for them is not the one they want.
+type LyricsVersion struct {
+	Lyrics    *Lyrics
+	Preview   string // a line of it, to tell the versions apart
+	Romanized bool   // in Latin letters, for a song in Chinese, Japanese or Korean
+}
+
+// maxLyricsVersions is as many versions as the menu lists.
+const maxLyricsVersions = 8
+
+// lyricsVersions lists the track's lyrics: LRCLIB's of its length, the
+// same text once (it often has a song several times, a few milliseconds
+// apart), synced first and romanized last; then YouTube Music's.
+func lyricsVersions(ctx context.Context, api *API, s TrackState) ([]LyricsVersion, error) {
+	var out []LyricsVersion
+	var lrcErr error
+	if s.Title != "" && s.Artist != "" {
+		artist := strings.TrimSpace(strings.Split(s.Artist, " • ")[0])
+		var recs []lrcRecord
+		q := url.Values{"track_name": {s.Title}, "artist_name": {artist}}
+		lrcErr = getJSON(ctx, "https://lrclib.net/api/search?"+q.Encode(), &recs)
+		seen := map[string]bool{}
+		var synced, plain, roman []LyricsVersion
+		for _, r := range recs {
+			if r.Instrumental || r.SyncedLyrics == "" && r.PlainLyrics == "" {
+				continue
+			}
+			if s.Duration > 0 && math.Abs(r.Duration-s.Duration) > 4 {
+				continue
+			}
+			var l *Lyrics
+			if r.SyncedLyrics != "" {
+				if lines := parseLRC(r.SyncedLyrics); len(lines) > 0 {
+					l = &Lyrics{Lines: lines, Synced: true, Source: "LRCLIB"}
+				}
+			}
+			if l == nil && r.PlainLyrics != "" {
+				l = &Lyrics{Lines: plainLines(r.PlainLyrics), Source: "LRCLIB"}
+			}
+			if l == nil {
+				continue
+			}
+			sig := lyricsSignature(l)
+			if seen[sig] {
+				continue
+			}
+			seen[sig] = true
+			v := LyricsVersion{Lyrics: l, Preview: lyricsPreview(l), Romanized: r.romanized(s)}
+			switch {
+			case v.Romanized:
+				roman = append(roman, v)
+			case l.Synced:
+				synced = append(synced, v)
+			default:
+				plain = append(plain, v)
+			}
+		}
+		out = append(append(append(out, synced...), plain...), roman...)
+	}
+	if len(out) > maxLyricsVersions-1 {
+		out = out[:maxLyricsVersions-1]
+	}
+	if l, err := ytmLyrics(ctx, api, s.VideoID); err == nil {
+		out = append(out, LyricsVersion{Lyrics: l, Preview: lyricsPreview(l)})
+	}
+	if len(out) == 0 {
+		if lrcErr != nil {
+			return nil, lrcErr
+		}
+		return nil, errNoLyrics
+	}
+	return out, nil
+}
+
+// lyricsSignature is the words of l, without timing, spacing or case: two
+// versions with the same are the same lyrics.
+func lyricsSignature(l *Lyrics) string {
+	var b strings.Builder
+	for _, ln := range l.Lines {
+		for _, r := range strings.ToLower(ln.Text) {
+			if unicode.IsLetter(r) || unicode.IsNumber(r) {
+				b.WriteRune(r)
+			}
+		}
+	}
+	return b.String()
+}
+
+// lyricsPreview is a line of l that says what it is: the first that isn't
+// credits ("作词 : …", "Lyrics by …"), cut short.
+func lyricsPreview(l *Lyrics) string {
+	first := ""
+	for _, ln := range l.Lines {
+		t := strings.TrimSpace(ln.Text)
+		if t == "" {
+			continue
+		}
+		if first == "" {
+			first = t
+		}
+		if strings.ContainsAny(t, ":：") {
+			continue
+		}
+		first = t
+		break
+	}
+	if r := []rune(first); len(r) > 42 {
+		first = string(r[:41]) + "…"
+	}
+	return first
 }

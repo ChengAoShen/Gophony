@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"time"
 
@@ -21,6 +22,16 @@ type lyricsLoad struct {
 	lyrics  *Lyrics
 	err     error
 	loading bool
+
+	// The versions the user can pick from, fetched when they first ask:
+	// auto is the one chosen for them, chosen the one picked (0 for auto,
+	// else 1 + its index in versions).
+	track           TrackState
+	auto            *Lyrics
+	versions        []LyricsVersion
+	versionsLoading bool
+	versionsFailed  bool
+	chosen          int
 }
 
 // lyricsFor loads the lyrics of a track once, by its title and artist,
@@ -35,7 +46,7 @@ func (a *nativeApp) lyricsFor(c *ui.Context, s Snapshot) *lyricsLoad {
 		c.After(wait + 10*time.Millisecond)
 		return &lyricsLoad{loading: true}
 	}
-	l := &lyricsLoad{loading: true}
+	l := &lyricsLoad{loading: true, track: s.TrackState}
 	if len(a.lyrics) > 32 {
 		clear(a.lyrics)
 	}
@@ -45,8 +56,8 @@ func (a *nativeApp) lyricsFor(c *ui.Context, s Snapshot) *lyricsLoad {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		lyr, err := fetchLyrics(ctx, a.api, track)
-		a.win.Update(func() {
-			l.lyrics, l.err, l.loading = lyr, err, false
+		a.update(func() {
+			l.lyrics, l.auto, l.err, l.loading = lyr, lyr, err, false
 			invalidateMini()
 		})
 	}()
@@ -179,8 +190,15 @@ func (a *nativeApp) nowPlayingBody(c *ui.Context, s *scheme) {
 					})
 					a.nowPlayingTitle(c, s, snap)
 				})
-				// The lyrics.
-				ui.Column(c.Key("np-lyrics")).Grow(1).MinWidth(0).Children(func() { a.lyricsView(c, s, snap, &a.npLyrics, lyricsLarge) })
+				// The lyrics, or the comments.
+				ui.Column(c.Key("np-lyrics")).Grow(1).MinWidth(0).Gap(8).Children(func() {
+					a.npPanelBar(c, s, snap)
+					if a.npComments {
+						a.commentsView(c, s, snap)
+					} else {
+						a.lyricsView(c, s, snap, &a.npLyrics, lyricsLarge)
+					}
+				})
 			}
 		})
 	})
@@ -250,6 +268,7 @@ func (a *nativeApp) mediaModeToggle(c *ui.Context, s *scheme) {
 // Now Playing has one, the mini player another.
 type lyricsPane struct {
 	key      string
+	lyr      *Lyrics   // the lyrics laid out
 	lineY    []float32 // where each line sat in the last frame
 	measured bool
 	tries    int // frames spent measuring the lines, to give up on
@@ -308,7 +327,7 @@ func lyricsMessage(c *ui.Context, s *scheme, look lyricsLook, msg string) {
 }
 
 func (a *nativeApp) plainLyrics(c *ui.Context, s *scheme, l *Lyrics, look lyricsLook) {
-	ui.Scroll(c.Key("plain:" + a.p.Snapshot().MetaKey())).Grow(1).Scrollbars(false).Children(func() {
+	ui.Scroll(c.Key(fmt.Sprintf("plain:%s:%p", a.p.Snapshot().MetaKey(), l))).Grow(1).Scrollbars(false).Children(func() {
 		ui.Column(c).PaddingY(48).Gap(10).Children(func() {
 			for _, line := range l.Lines {
 				if line.Text == "" {
@@ -336,8 +355,8 @@ func (a *nativeApp) syncedLyrics(c *ui.Context, s *scheme, snap Snapshot, l *Lyr
 	now := snap.Now()
 	cur := l.lineAt(now + lyricLead)
 	key := snap.MetaKey()
-	if pane.key != key {
-		pane.key, pane.lineY, pane.measured, pane.tries = key, nil, false, 0
+	if pane.key != key || pane.lyr != l {
+		pane.key, pane.lyr, pane.lineY, pane.measured, pane.tries = key, l, nil, false, 0
 	}
 	if len(pane.lineY) != len(l.Lines)+1 {
 		pane.lineY = make([]float32, len(l.Lines)+1)
