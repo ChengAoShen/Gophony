@@ -42,11 +42,15 @@ func TestNowPlayingSnapshot(t *testing.T) {
 	a.lyrics[p.Snapshot().MetaKey()] = &lyricsLoad{lyrics: &lyrics.Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}}
 	p.snap.Position, p.snap.At = 72, time.Now()
 	tt := ui.NewTester(a.view, 1240, 800)
+	tt.SetScale(snapshotScale)
 	tt.SetTitleBar(ui.TitleBar{Bottom: 38, Left: 78})
 	for range 20 {
+		// Drawing takes a while at this scale: hold the song where it is.
+		p.snap.At = time.Now()
 		tt.Frame()
 		tt.Advance(100 * time.Millisecond)
 	}
+	p.snap.At = time.Now()
 	tt.Frame()
 	f, err := os.Create(filepath.Join(out, "now-playing.png"))
 	if err != nil {

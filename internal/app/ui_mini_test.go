@@ -83,14 +83,22 @@ func neonAvenueCover() image.Image {
 	return tt.Image()
 }
 
+// snapshotScale is the device pixels per DIP the screenshots are drawn at:
+// 2, so they stay sharp on a Retina display.
+const snapshotScale = 2
+
 // frameScreenshot composites a rendered UI screenshot into a crisp macOS-style
 // rounded window with optional traffic lights, subtle border and soft shadow.
+// src is drawn at snapshotScale; radius and pad are in DIPs.
 func frameScreenshot(src *image.RGBA, radius float64, pad int, trafficLights, dark bool) *image.NRGBA {
+	const scale = float64(snapshotScale)
 	w, h := src.Bounds().Dx(), src.Bounds().Dy()
-	ow, oh := w+pad*2, h+pad*2
+	padPx := pad * snapshotScale
+	ow, oh := w+padPx*2, h+padPx*2
 	out := image.NewNRGBA(image.Rect(0, 0, ow, oh))
+	// The distances below are in DIPs; only the edges' coverage is in pixels.
 	x0, y0 := float64(pad), float64(pad)
-	fw, fh := float64(w), float64(h)
+	fw, fh := float64(w)/scale, float64(h)/scale
 
 	roundedDist := func(px, py, ox, oy float64) float64 {
 		cx, cy := px-ox, py-oy
@@ -125,9 +133,9 @@ func frameScreenshot(src *image.RGBA, radius float64, pad int, trafficLights, da
 
 	for y := range oh {
 		for x := range ow {
-			px, py := float64(x)+0.5, float64(y)+0.5
+			px, py := (float64(x)+0.5)/scale, (float64(y)+0.5)/scale
 			d := roundedDist(px, py, 0, 0)
-			cov := math.Max(0, math.Min(1, 0.5-d))
+			cov := math.Max(0, math.Min(1, 0.5-d*scale))
 
 			// Soft multi-layer macOS window shadow.
 			dsKey := roundedDist(px, py, 0, 14)
@@ -145,8 +153,8 @@ func frameScreenshot(src *image.RGBA, radius float64, pad int, trafficLights, da
 
 			var sr, sg, sb float64
 			if cov > 0 {
-				sx := max(0, min(w-1, x-pad))
-				sy := max(0, min(h-1, y-pad))
+				sx := max(0, min(w-1, x-padPx))
+				sy := max(0, min(h-1, y-padPx))
 				i := src.PixOffset(sx, sy)
 				sr, sg, sb = float64(src.Pix[i]), float64(src.Pix[i+1]), float64(src.Pix[i+2])
 				// Subtle 1px inner hairline border for crisp definition on any background.
@@ -166,7 +174,7 @@ func frameScreenshot(src *image.RGBA, radius float64, pad int, trafficLights, da
 				for _, dt := range dots {
 					dd := math.Hypot(px-dt.cx, py-dt.cy)
 					if dd < 7.2 {
-						dcov := math.Max(0, math.Min(1, 6.2-dd))
+						dcov := math.Max(0, math.Min(1, (6.2-dd)*scale))
 						sr = sr*(1-dcov) + dt.r*dcov
 						sg = sg*(1-dcov) + dt.g*dcov
 						sb = sb*(1-dcov) + dt.b*dcov
@@ -237,6 +245,7 @@ func TestMiniPlayerSnapshot(t *testing.T) {
 	}
 	m := &miniPlayer{p: testPlayer(), st: config.New(config.Default())}
 	tt := ui.NewTester(m.view, 440, 152)
+	tt.SetScale(snapshotScale)
 	tt.Move(200, 60)
 	tt.Advance(time.Second)
 	tt.Frame()

@@ -343,13 +343,17 @@ func TestNativeSnapshots(t *testing.T) {
 		}
 		a.router.Push(tc.route)
 		tt := ui.NewTester(a.view, 1240, 800)
+		tt.SetScale(snapshotScale)
 		tt.SetTitleBar(ui.TitleBar{Bottom: 38, Left: 78})
 		// Give the covers time to download and fade in.
 		for range 40 {
+			// Drawing takes a while at this scale: hold the song where it is.
+			p.snap.At = time.Now()
 			tt.Frame()
 			time.Sleep(100 * time.Millisecond)
 			tt.Advance(100 * time.Millisecond)
 		}
+		p.snap.At = time.Now()
 		tt.Frame()
 		f, err := os.Create(filepath.Join(out, "native-"+tc.name+".png"))
 		if err != nil {
