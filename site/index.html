@@ -40,7 +40,6 @@
   }
   a { color: inherit; text-decoration: none; }
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
-  .narrow { max-width: 880px; }
 
   /* Buttons, as Textus's site has them */
   .btn {
@@ -128,7 +127,11 @@
   tr:last-child td { border-bottom: 0; }
   th { font-size: .82rem; font-weight: 600; color: var(--dim); background: var(--container); white-space: nowrap; }
   td:first-child { font-weight: 600; }
-  .features col.k { width: 34%; }
+  .features col.k { width: 30%; }
+  /* The screenshots carry a shadow margin of 36 of their 1312 pixels a side:
+     inset by as much, the highlights line up with the windows in them. */
+  #features > * { margin-left: 2.75%; margin-right: 2.75%; }
+  #features > table { width: 94.5%; }
   .features td:last-child { color: var(--dim); }
   .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 56px; }
   .gallery img { width: 100%; height: auto; display: block; }
@@ -184,7 +187,7 @@
     </picture>
   </div>
 
-  <section id="features" class="wrap narrow">
+  <section id="features" class="wrap">
     <h2 data-i18n="featuresTitle">Highlights</h2>
     <p class="section-lede" data-i18n="featuresLede">Everything YouTube Music has, in an app that feels at home on your desktop.</p>
     <table class="features"><colgroup><col class="k"><col></colgroup><tbody id="features-body"></tbody></table>
