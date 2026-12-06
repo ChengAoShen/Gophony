@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a>
+  English · <a href="README.zh-CN.md">简体中文</a> · <a href="https://chengaoshen.github.io/gophony/">Website</a>
 </p>
 
 <p align="center">
@@ -54,6 +54,8 @@ I also added a 10-band equalizer and floating desktop lyrics. I hope you like it
 | 📦 **Tiny footprint** | One ~20 MB binary per platform and architecture—separate macOS builds for Apple Silicon and Intel, so you only download yours. |
 | 🎬 **Seamless Song ↔ MV mode & YouTube links** | Switch between album art and the official 16:9 HD Music Video right inside Now Playing without interrupting audio; paste any `youtube.com` / `youtu.be` link into Search to play immediately, or jump to YouTube at the current timestamp. |
 | 🎤 **Smooth synced lyrics** | Full-window Now Playing with a slowly drifting blurred backdrop, spring-physics staggered lyric scrolling, progressive depth blur, and click-to-seek. |
+| 📝 **Lyrics your way, and the comments** | Pick another version of a song's lyrics (synced, plain, or romanized) when the automatic one isn't right; read the song's YouTube comments right in Now Playing. |
+| 🎧 **Last.fm scrobbling** | Connect your Last.fm account in Settings (with your own Last.fm API key), and what you listen to lands on your profile. |
 
 <table>
   <tr>

@@ -24,7 +24,7 @@ const (
 	appName    = "Gophony"
 	homeURL    = "https://music.youtube.com/"
 	repoURL    = "https://github.com/ChengAoShen/gophony"
-	appVersion = "0.1.0"
+	appVersion = "0.2.0"
 	signURL    = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
 )
 

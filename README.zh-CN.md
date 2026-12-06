@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · 简体中文
+  <a href="README.md">English</a> · 简体中文 · <a href="https://chengaoshen.github.io/gophony/">官网</a>
 </p>
 
 <p align="center">
@@ -54,6 +54,8 @@
 | 📦 **极其轻巧** | 每个平台、每种架构都是约 20 MB 的单个程序；macOS 分 Apple 芯片和 Intel 两个版本，只需下载自己的那一个。 |
 | 🎬 **歌曲 ↔ MV 无缝切换与 YouTube 联动** | 在“正在播放”中一键把封面切换为 16:9 高清 MV 舞台，切换不断音；搜索框直接粘贴 `youtube.com` / `youtu.be` 链接立即播放，并支持带时间戳一键跳到 YouTube。 |
 | 🎤 **流畅的同步歌词** | 全窗口“正在播放”视图：缓缓漂移的封面弥散背景、弹簧错峰滚动的同步歌词、按距离渐进景深模糊，点任意一行直接跳转。 |
+| 📝 **歌词版本可选，还有评论区** | 自动选的歌词不对时，可以换成其他版本（同步、纯文本或拼音）；在“正在播放”里直接看这首歌的 YouTube 评论。 |
+| 🎧 **Last.fm 记录** | 在设置里连接 Last.fm 账号（需要你自己的 Last.fm API key），你听的歌会同步到你的 Last.fm 主页。 |
 
 <table>
   <tr>
