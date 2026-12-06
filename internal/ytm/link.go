@@ -1,4 +1,4 @@
-package main
+package ytm
 
 import (
 	"encoding/json"
@@ -9,9 +9,9 @@ import (
 	"strings"
 )
 
-// youtubeTarget is a playable track or playlist parsed from a YouTube or
+// Target is a playable track or playlist parsed from a YouTube or
 // YouTube Music URL pasted into the search bar.
-type youtubeTarget struct {
+type Target struct {
 	VideoID      string
 	PlaylistID   string
 	StartSeconds float64
@@ -23,13 +23,13 @@ var (
 	ytTimePartRe   = regexp.MustCompile(`(?i)(\d+)([hms])`)
 )
 
-// parseYouTubeURL recognizes youtube.com, music.youtube.com, m.youtube.com and
+// ParseURL recognizes youtube.com, music.youtube.com, m.youtube.com and
 // youtu.be links (watch, shorts, live, embed, playlist) and returns the video
 // or playlist they point to.
-func parseYouTubeURL(raw string) (youtubeTarget, bool) {
+func ParseURL(raw string) (Target, bool) {
 	s := strings.TrimSpace(raw)
 	if s == "" || strings.ContainsAny(s, " \t\r\n") {
-		return youtubeTarget{}, false
+		return Target{}, false
 	}
 	if !strings.Contains(s, "://") {
 		lower := strings.ToLower(s)
@@ -40,16 +40,16 @@ func parseYouTubeURL(raw string) (youtubeTarget, bool) {
 			strings.HasPrefix(lower, "youtu.be/") {
 			s = "https://" + s
 		} else {
-			return youtubeTarget{}, false
+			return Target{}, false
 		}
 	}
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-		return youtubeTarget{}, false
+		return Target{}, false
 	}
 	host := strings.ToLower(u.Hostname())
 	q := u.Query()
-	var out youtubeTarget
+	var out Target
 	if list := q.Get("list"); ytPlaylistIDRe.MatchString(list) {
 		out.PlaylistID = list
 	}
@@ -78,10 +78,10 @@ func parseYouTubeURL(raw string) (youtubeTarget, bool) {
 			// Playlist-only URL; out.PlaylistID was already parsed above.
 		}
 	default:
-		return youtubeTarget{}, false
+		return Target{}, false
 	}
 	if out.VideoID == "" && out.PlaylistID == "" {
-		return youtubeTarget{}, false
+		return Target{}, false
 	}
 	if t := q.Get("t"); t != "" {
 		out.StartSeconds = parseYouTubeTime(t)
@@ -119,8 +119,8 @@ func parseYouTubeTime(s string) float64 {
 	return total
 }
 
-// watchEndpointJSON builds a YouTube Music watchEndpoint JSON payload for a target video.
-func (t youtubeTarget) watchEndpointJSON() string {
+// WatchEndpoint builds a YouTube Music watchEndpoint JSON payload for a target video.
+func (t Target) WatchEndpoint() string {
 	if t.VideoID == "" {
 		return ""
 	}
@@ -135,8 +135,8 @@ func (t youtubeTarget) watchEndpointJSON() string {
 	return string(b)
 }
 
-// browseID returns the YouTube Music browseId for a playlist-only target.
-func (t youtubeTarget) browseID() string {
+// BrowseID returns the YouTube Music browseId for a playlist-only target.
+func (t Target) BrowseID() string {
 	if t.PlaylistID == "" {
 		return ""
 	}
@@ -146,8 +146,8 @@ func (t youtubeTarget) browseID() string {
 	return "VL" + t.PlaylistID
 }
 
-// youtubeWatchURL returns the YouTube watch URL for a track at posSec.
-func youtubeWatchURL(videoID string, posSec float64) string {
+// WatchURL returns the YouTube watch URL for a track at posSec.
+func WatchURL(videoID string, posSec float64) string {
 	if videoID == "" {
 		return ""
 	}

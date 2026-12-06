@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"gophony/internal/config"
+	"gophony/internal/ytm"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -24,12 +25,12 @@ func TestNativeUIInteractions(t *testing.T) {
 	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
-	a.pages["home"] = &pageLoad{page: &Page{
-		Sections: []Section{{
+	a := newNativeApp(p, &ytm.API{})
+	a.pages["home"] = &pageLoad{page: &ytm.Page{
+		Sections: []ytm.Section{{
 			Title: "Albums",
-			Kind:  SectionCards,
-			Items: []Item{{
+			Kind:  ytm.SectionCards,
+			Items: []ytm.Item{{
 				Title:    "Afterglow",
 				Subtitle: "The Night Gophers",
 				BrowseID: "MPREb_test",
@@ -262,7 +263,7 @@ func TestRetryRespectsContextAnd4xx(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	calls := 0
-	if _, err := retry(ctx, func() (*Page, error) { calls++; return nil, errors.New("loading") }); !errors.Is(err, context.Canceled) {
+	if _, err := retry(ctx, func() (*ytm.Page, error) { calls++; return nil, errors.New("loading") }); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 	if calls != 0 {
@@ -271,7 +272,7 @@ func TestRetryRespectsContextAnd4xx(t *testing.T) {
 
 	// Permanent 404 should not be retried.
 	calls = 0
-	if _, err := retry(context.Background(), func() (*Page, error) { calls++; return nil, errors.New("browse: HTTP 404") }); err == nil {
+	if _, err := retry(context.Background(), func() (*ytm.Page, error) { calls++; return nil, errors.New("browse: HTTP 404") }); err == nil {
 		t.Fatal("expected error")
 	}
 	if calls != 1 {
@@ -280,12 +281,12 @@ func TestRetryRespectsContextAnd4xx(t *testing.T) {
 
 	// Transient error retries and succeeds.
 	calls = 0
-	p, err := retry(context.Background(), func() (*Page, error) {
+	p, err := retry(context.Background(), func() (*ytm.Page, error) {
 		calls++
 		if calls < 2 {
 			return nil, errors.New("loading")
 		}
-		return &Page{}, nil
+		return &ytm.Page{}, nil
 	})
 	if err != nil || p == nil || calls != 2 {
 		t.Fatalf("expected success on 2nd attempt, got calls=%d err=%v", calls, err)
@@ -299,16 +300,16 @@ func TestNativeSnapshots(t *testing.T) {
 	if samples == "" || out == "" {
 		t.Skip("set GOPHONY_SAMPLES and GOPHONY_SNAPSHOT")
 	}
-	page := func(n string) *Page {
+	page := func(n string) *ytm.Page {
 		data, err := os.ReadFile(filepath.Join(samples, n+".json"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		var j obj
+		var j map[string]any
 		if err := json.Unmarshal(data, &j); err != nil {
 			t.Fatal(err)
 		}
-		p := parsePage(j)
+		p := ytm.ParsePage(j)
 		p.Continuation = ""
 		return p
 	}
@@ -329,15 +330,15 @@ func TestNativeSnapshots(t *testing.T) {
 		settings = config.New(st)
 		p := testPlayer()
 		player = p
-		a := newNativeApp(p, &API{})
+		a := newNativeApp(p, &ytm.API{})
 		a.sheet = tc.sheet
 		a.queue = []QueueItem{{Title: "Neon Avenue", Artist: "The Night Gophers", Duration: "4:04", Selected: true}, {Title: "Paper Moon Radio", Artist: "The Night Gophers", Duration: "3:41"}, {Title: "Slow Motion Summer", Artist: "Lumen Park", Duration: "3:55"}}
 		a.loggedIn = true
 		// A made-up account: the screenshots never show a real one.
-		a.account = Account{LoggedIn: true, Name: "Gopher", Handle: "@gopher"}
-		a.acct, a.acctAsked = AccountSettings{Quality: 2, YouTubeLikes: true}, true
+		a.account = ytm.Account{LoggedIn: true, Name: "Gopher", Handle: "@gopher"}
+		a.acct, a.acctAsked = ytm.AccountSettings{Quality: 2, YouTubeLikes: true}, true
 		a.libLoaded = true
-		a.library = []Item{{Title: "Chill Mix", BrowseID: "VLx"}, {Title: "Workout", BrowseID: "VLy"}}
+		a.library = []ytm.Item{{Title: "Chill Mix", BrowseID: "VLx"}, {Title: "Workout", BrowseID: "VLy"}}
 		if tc.sample != "" {
 			pg := page(tc.sample)
 			// The samples were fetched signed out; signed in, an album
@@ -375,9 +376,9 @@ func TestSpacePlaysPauses(t *testing.T) {
 	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
-	a.pages["home"] = &pageLoad{page: &Page{}}
-	a.pages["library"] = &pageLoad{page: &Page{}}
+	a := newNativeApp(p, &ytm.API{})
+	a.pages["home"] = &pageLoad{page: &ytm.Page{}}
+	a.pages["library"] = &pageLoad{page: &ytm.Page{}}
 	n := 0
 	a.onPlayPause = func() { n++ }
 	tt := ui.NewTester(a.view, 960, 620)

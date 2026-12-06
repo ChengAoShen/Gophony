@@ -2,6 +2,7 @@ package main
 
 import (
 	"gophony/internal/config"
+	"gophony/internal/ytm"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -170,7 +171,7 @@ func TestLastfmOwnKeySettings(t *testing.T) {
 
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
+	a := newNativeApp(p, &ytm.API{})
 	a.router.Push("/settings")
 	tt := ui.NewTester(a.view, 1100, 2400)
 	tt.Frame()

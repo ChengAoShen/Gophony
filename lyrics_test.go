@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"gophony/internal/config"
+	"gophony/internal/ytm"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -59,7 +59,7 @@ func TestNowPlayingSnapshot(t *testing.T) {
 	settings = config.New(config.Default())
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
+	a := newNativeApp(p, &ytm.API{})
 	a.nowPlaying = true
 	a.lyrics[p.Snapshot().MetaKey()] = &lyricsLoad{lyrics: &Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}}
 	p.snap.Position, p.snap.At = 72, time.Now()
@@ -86,7 +86,7 @@ func TestLyricsScrollAndResume(t *testing.T) {
 	settings = config.New(config.Default())
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
+	a := newNativeApp(p, &ytm.API{})
 	a.nowPlaying = true
 	a.lyrics[p.Snapshot().MetaKey()] = &lyricsLoad{lyrics: &Lyrics{Lines: sampleLyrics, Synced: true}}
 	p.snap.Position, p.snap.At, p.snap.Playing = 72, time.Now(), false
@@ -135,23 +135,6 @@ func TestRomanizedLyrics(t *testing.T) {
 	// Shown by its English names, known by its Chinese ones.
 	if !(lrcRecord{PlainLyrics: "qing hua"}).romanized(tracksCJK([]TrackState{{Title: "青花", Artist: "周传雄"}, {Title: "Qing Hua", Artist: "Steve Chou"}})) {
 		t.Fatal("Latin names, Chinese ones too")
-	}
-}
-
-// The names of a track in Chinese, from YouTube Music's queue, signed out:
-// 周传雄's 青花, which in English is Steve Chou's "青花 - Qing Hua".
-func TestTrackNames(t *testing.T) {
-	b, err := os.ReadFile("testdata/next_zh.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out obj
-	if err := json.Unmarshal(b, &out); err != nil {
-		t.Fatal(err)
-	}
-	title, artist, album := trackNames(out, "wGCHdoxR-cM")
-	if title != "青花" || artist != "周传雄" || album != "蓝色土耳其" {
-		t.Fatalf("names = %q, %q, %q", title, artist, album)
 	}
 }
 

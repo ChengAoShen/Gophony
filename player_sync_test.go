@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gophony/internal/ytm"
 	"testing"
 	"time"
 )
@@ -93,13 +94,13 @@ func TestProgressTick(t *testing.T) {
 }
 
 func TestPageRowsCached(t *testing.T) {
-	pl := &pageLoad{page: &Page{Sections: []Section{{Kind: SectionList, Items: make([]Item, 5000)}}}}
+	pl := &pageLoad{page: &ytm.Page{Sections: []ytm.Section{{Kind: ytm.SectionList, Items: make([]ytm.Item, 5000)}}}}
 	r1 := pl.pageRows(true)
 	r2 := pl.pageRows(true)
 	if len(r1) != 5001 || &r1[0] != &r2[0] {
 		t.Fatalf("rows rebuilt or wrong: %d", len(r1))
 	}
-	pl.page.Sections[0].Items = append(pl.page.Sections[0].Items, Item{})
+	pl.page.Sections[0].Items = append(pl.page.Sections[0].Items, ytm.Item{})
 	if r3 := pl.pageRows(true); len(r3) != 5002 {
 		t.Fatalf("rows not rebuilt after more items: %d", len(r3))
 	}

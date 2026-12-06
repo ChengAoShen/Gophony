@@ -2,6 +2,7 @@ package main
 
 import (
 	"gophony/internal/config"
+	"gophony/internal/ytm"
 	"image"
 	"image/png"
 	"math"
@@ -255,7 +256,7 @@ func TestDesktopLyricsColor(t *testing.T) {
 	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
-	d := &desktopLyrics{app: newNativeApp(p, &API{}), p: p}
+	d := &desktopLyrics{app: newNativeApp(p, &ytm.API{}), p: p}
 	tt := ui.NewTester(d.view, desktopLyricsW, desktopLyricsH)
 	tt.Move(450, 40)
 	for range 20 {

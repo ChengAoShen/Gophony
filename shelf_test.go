@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"gophony/internal/config"
+	"gophony/internal/ytm"
 	"testing"
 	"time"
 
@@ -16,16 +17,16 @@ func TestShelfScrollAxis(t *testing.T) {
 	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
-	var secs []Section
+	a := newNativeApp(p, &ytm.API{})
+	var secs []ytm.Section
 	for n := 0; n < 6; n++ {
-		var items []Item
+		var items []ytm.Item
 		for i := 0; i < 20; i++ {
-			items = append(items, Item{Title: fmt.Sprintf("Card %d-%d", n, i), BrowseID: fmt.Sprintf("MPRE%d_%d", n, i)})
+			items = append(items, ytm.Item{Title: fmt.Sprintf("Card %d-%d", n, i), BrowseID: fmt.Sprintf("MPRE%d_%d", n, i)})
 		}
-		secs = append(secs, Section{Title: fmt.Sprintf("Shelf %d", n), Kind: SectionCards, Items: items})
+		secs = append(secs, ytm.Section{Title: fmt.Sprintf("Shelf %d", n), Kind: ytm.SectionCards, Items: items})
 	}
-	a.pages["home"] = &pageLoad{page: &Page{Sections: secs}}
+	a.pages["home"] = &pageLoad{page: &ytm.Page{Sections: secs}}
 	tt := ui.NewTester(a.view, 1100, 700)
 	tt.Frame()
 

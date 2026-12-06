@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"gophony/internal/config"
 	"gophony/internal/i18n"
+	"gophony/internal/ytm"
 	"log"
 	"net/url"
 	"runtime"
@@ -89,7 +90,7 @@ func playerPage() *mygo.Page {
 }
 
 func ready() {
-	api := &API{page: playerPage}
+	api := ytm.New(playerPage)
 	player.setPage(playerPage)
 
 	native = newNativeApp(player, api)
@@ -173,7 +174,7 @@ func jsString(s string) string {
 // inside mainWin. It stays hidden during normal listening (playing in the
 // background with zero video overhead) and appears seamlessly inside Now
 // Playing when the user switches to Video (MV) mode.
-func newPlayerWebView(host *mygo.Window, api *API) *mygo.WebView {
+func newPlayerWebView(host *mygo.Window, api *ytm.API) *mygo.WebView {
 	opts := mygo.WebViewOptions{
 		URL:             homeURL,
 		BackgroundColor: "#030303",
@@ -312,7 +313,7 @@ func signOut() {
 				pg.LoadURL(homeURL)
 			}
 			if native != nil {
-				native.account = Account{}
+				native.account = ytm.Account{}
 				native.setLoggedIn(false)
 			}
 		})

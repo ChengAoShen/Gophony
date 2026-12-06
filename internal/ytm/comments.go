@@ -1,4 +1,4 @@
-package main
+package ytm
 
 import (
 	"context"
@@ -32,7 +32,7 @@ type CommentPage struct {
 	Next     string // fetches the next page
 }
 
-var errNoComments = errors.New("comments are off for this song")
+var ErrNoComments = errors.New("comments are off for this song")
 
 // CommentsToken is what fetches the first comments of a video: the
 // continuation of the Comments tab of its watch page.
@@ -54,7 +54,7 @@ func commentsToken(next obj) (string, error) {
 			return tok, nil
 		}
 	}
-	return "", errNoComments
+	return "", ErrNoComments
 }
 
 // Comments fetches the page of comments or replies token names.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"gophony/internal/config"
 	"gophony/internal/i18n"
+	"gophony/internal/ytm"
 	"image"
 	"image/png"
 	"math"
@@ -222,7 +223,7 @@ func (a *nativeApp) drawer(c *ui.Context, s *scheme, open, width float32) {
 					ui.Row(c).Padding(0, 4, 4, 12).AlignItems(ui.Center).Children(func() {
 						text(c, tr("nav.library"), titleSmall, s.OnSurfaceVariant).Grow(1)
 						if a.loggedIn && dockIconButton(c, s, iconAdd, tr("playlist.new"), false, 28, 18).Clicked() {
-							a.openNewPlaylist(Item{})
+							a.openNewPlaylist(ytm.Item{})
 						}
 					})
 					nav("/liked", iconHeart, iconHeartOn, tr("nav.liked"))
@@ -331,7 +332,7 @@ var appLogo = sync.OnceValue(func() *ui.Bitmap {
 
 // avatar is the signed-in account's photo in a circle, or, while it has
 // none, the first letter of its name, or a person.
-func avatar(c *ui.Context, s *scheme, acc Account, size float32) {
+func avatar(c *ui.Context, s *scheme, acc ytm.Account, size float32) {
 	ui.Box(c).Size(size, size).Shrink(0).Radius(shapeFull).Background(s.PrimaryContainer).Clip().Center().Children(func() {
 		switch {
 		case acc.Photo != "":
@@ -370,7 +371,7 @@ func (a *nativeApp) accountChip(c *ui.Context, s *scheme, on bool) {
 			if logo := appLogo(); logo != nil {
 				ui.Image(c, logo).Size(30, 30).Radius(7).Shrink(0)
 			} else {
-				avatar(c, s, Account{}, 30)
+				avatar(c, s, ytm.Account{}, 30)
 			}
 		default:
 			if name == "" {
@@ -816,22 +817,22 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 		switch {
 		case r.Match("/home"):
 			r.Title(tr("nav.home"))
-			a.pageView(c, s, "home", a.homeTitle(), func(ctx context.Context) (*Page, error) { return a.api.Browse(ctx, "FEmusic_home", "") })
+			a.pageView(c, s, "home", a.homeTitle(), func(ctx context.Context) (*ytm.Page, error) { return a.api.Browse(ctx, "FEmusic_home", "") })
 		case r.Match("/explore"):
 			r.Title(tr("nav.explore"))
-			a.pageView(c, s, "explore", tr("nav.explore"), func(ctx context.Context) (*Page, error) { return a.api.Browse(ctx, "FEmusic_explore", "") })
+			a.pageView(c, s, "explore", tr("nav.explore"), func(ctx context.Context) (*ytm.Page, error) { return a.api.Browse(ctx, "FEmusic_explore", "") })
 		case r.Match("/liked"):
 			r.Title(tr("nav.liked"))
 			if a.needsSignIn(c, s, tr("nav.liked")) {
 				return
 			}
-			a.pageView(c, s, "liked", "", func(ctx context.Context) (*Page, error) { return a.api.Browse(ctx, "VLLM", "") })
+			a.pageView(c, s, "liked", "", func(ctx context.Context) (*ytm.Page, error) { return a.api.Browse(ctx, "VLLM", "") })
 		case r.Match("/library"):
 			r.Title(tr("nav.playlists"))
 			if a.needsSignIn(c, s, tr("nav.playlists")) {
 				return
 			}
-			a.pageView(c, s, "library", tr("nav.playlists"), func(ctx context.Context) (*Page, error) {
+			a.pageView(c, s, "library", tr("nav.playlists"), func(ctx context.Context) (*ytm.Page, error) {
 				return a.api.Browse(ctx, "FEmusic_liked_playlists", "")
 			})
 		case r.Match("/songs"):
@@ -839,7 +840,7 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 			if a.needsSignIn(c, s, tr("nav.songs")) {
 				return
 			}
-			a.pageView(c, s, "songs", tr("nav.songs"), func(ctx context.Context) (*Page, error) {
+			a.pageView(c, s, "songs", tr("nav.songs"), func(ctx context.Context) (*ytm.Page, error) {
 				return a.api.Browse(ctx, "FEmusic_liked_videos", "")
 			})
 		case r.Match("/podcasts"):
@@ -847,7 +848,7 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 			if a.needsSignIn(c, s, tr("nav.podcasts")) {
 				return
 			}
-			a.pageView(c, s, "podcasts", tr("nav.podcasts"), func(ctx context.Context) (*Page, error) {
+			a.pageView(c, s, "podcasts", tr("nav.podcasts"), func(ctx context.Context) (*ytm.Page, error) {
 				return a.api.Browse(ctx, "FEmusic_library_non_music_audio_list", "")
 			})
 		case r.Match("/history"):
@@ -855,7 +856,7 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 			if a.needsSignIn(c, s, tr("nav.history")) {
 				return
 			}
-			a.pageView(c, s, "history", tr("nav.history"), func(ctx context.Context) (*Page, error) {
+			a.pageView(c, s, "history", tr("nav.history"), func(ctx context.Context) (*ytm.Page, error) {
 				return a.api.Browse(ctx, "FEmusic_history", "")
 			})
 		case r.Match("/artists"):
@@ -863,7 +864,7 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 			if a.needsSignIn(c, s, tr("nav.artists")) {
 				return
 			}
-			a.pageView(c, s, "artists", tr("nav.artists"), func(ctx context.Context) (*Page, error) {
+			a.pageView(c, s, "artists", tr("nav.artists"), func(ctx context.Context) (*ytm.Page, error) {
 				return a.api.Browse(ctx, "FEmusic_library_corpus_artists", "")
 			})
 		case r.Match("/albums"):
@@ -871,7 +872,7 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 			if a.needsSignIn(c, s, tr("nav.albums")) {
 				return
 			}
-			a.pageView(c, s, "albums", tr("nav.albums"), func(ctx context.Context) (*Page, error) {
+			a.pageView(c, s, "albums", tr("nav.albums"), func(ctx context.Context) (*ytm.Page, error) {
 				return a.api.Browse(ctx, "FEmusic_liked_albums", "")
 			})
 		case r.Match("/settings"):
@@ -880,10 +881,10 @@ func (a *nativeApp) content(c *ui.Context, s *scheme) {
 		case r.Match("/search"):
 			q := r.Query("q")
 			r.Title(q)
-			a.pageView(c, s, "search:"+q, tr("page.results_prefix")+q+tr("page.results_suffix"), func(ctx context.Context) (*Page, error) { return a.api.Search(ctx, q) })
+			a.pageView(c, s, "search:"+q, tr("page.results_prefix")+q+tr("page.results_suffix"), func(ctx context.Context) (*ytm.Page, error) { return a.api.Search(ctx, q) })
 		case r.Match("/browse/{id}"):
 			id, params := r.Param("id"), r.Query("params")
-			a.pageView(c, s, "browse:"+id+":"+params, "", func(ctx context.Context) (*Page, error) { return a.api.Browse(ctx, id, params) })
+			a.pageView(c, s, "browse:"+id+":"+params, "", func(ctx context.Context) (*ytm.Page, error) { return a.api.Browse(ctx, id, params) })
 		default:
 			text(c, tr("page.not_found"), headlineSmall, s.OnSurface).Padding(32)
 		}
@@ -929,7 +930,7 @@ const (
 // pagePad is the margin of a page's content inside the pane.
 const pagePad = 32
 
-func (a *nativeApp) pageView(c *ui.Context, s *scheme, key, title string, fetch func(context.Context) (*Page, error)) {
+func (a *nativeApp) pageView(c *ui.Context, s *scheme, key, title string, fetch func(context.Context) (*ytm.Page, error)) {
 	pl := a.load(key, fetch)
 	id := strings.TrimPrefix(key, "browse:")
 	id = id[:strings.IndexByte(id+":", ':')]
@@ -938,7 +939,7 @@ func (a *nativeApp) pageView(c *ui.Context, s *scheme, key, title string, fetch 
 			// Render the clicked item's header right away so the router's
 			// Hero container transform flies the cover seamlessly into place.
 			ui.Column(c).Grow(1).Children(func() {
-				a.header(c, s, a.previews[id], &Page{}, id)
+				a.header(c, s, a.previews[id], &ytm.Page{}, id)
 				ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c).Size(36, 36).TextColor(s.Primary) })
 			})
 			return
@@ -1042,7 +1043,7 @@ func (pl *pageLoad) pageRows(titled bool) []row {
 	}
 	for si, sec := range page.Sections {
 		switch sec.Kind {
-		case SectionList:
+		case ytm.SectionList:
 			if sec.Title != "" {
 				rows = append(rows, row{kind: rowSection, section: si})
 			}
@@ -1053,7 +1054,7 @@ func (pl *pageLoad) pageRows(titled bool) []row {
 			for ii := range sec.Items {
 				rows = append(rows, row{kind: rowTrack, section: si, item: ii})
 			}
-		case SectionTop:
+		case ytm.SectionTop:
 			rows = append(rows, row{kind: rowSection, section: si}, row{kind: rowTop, section: si})
 			for ii := range sec.Items[1:] {
 				rows = append(rows, row{kind: rowTrack, section: si, item: ii + 1})
@@ -1079,14 +1080,14 @@ func b2i(b bool) int {
 	return 0
 }
 
-func (a *nativeApp) sectionHeader(c *ui.Context, s *scheme, sec Section) {
+func (a *nativeApp) sectionHeader(c *ui.Context, s *scheme, sec ytm.Section) {
 	ui.Row(c).Padding(20, pagePad-12, 10, pagePad).AlignItems(ui.End).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			if sec.Kicker != "" {
 				text(c, sec.Kicker, labelLarge, s.OnSurfaceVariant)
 			}
 			title := sec.Title
-			if sec.Kind == SectionTop {
+			if sec.Kind == ytm.SectionTop {
 				title = tr("page.top_result")
 			}
 			text(c, title, titleLarge, s.OnSurface).FontWeight(500).SingleLine().Ellipsis("…")
@@ -1099,7 +1100,7 @@ func (a *nativeApp) sectionHeader(c *ui.Context, s *scheme, sec Section) {
 	})
 }
 
-func (a *nativeApp) header(c *ui.Context, s *scheme, h *Header, page *Page, id string) {
+func (a *nativeApp) header(c *ui.Context, s *scheme, h *ytm.Header, page *ytm.Page, id string) {
 	if h.Banner {
 		// An artist: a wide picture under a scrim, the name over it.
 		ui.Box(c).Margin(6, 16, 0, 16).Height(320).Radius(shapeL).Clip().Children(func() {
@@ -1180,7 +1181,7 @@ func (a *nativeApp) header(c *ui.Context, s *scheme, h *Header, page *Page, id s
 
 // shuffleFor is shuffleOf, kept with the page: it decodes JSON, and the
 // header asks on every frame it shows.
-func (a *nativeApp) shuffleFor(page *Page, play string) string {
+func (a *nativeApp) shuffleFor(page *ytm.Page, play string) string {
 	var pl *pageLoad
 	for _, l := range a.pages {
 		if l.page == page {
@@ -1202,9 +1203,9 @@ func (a *nativeApp) shuffleFor(page *Page, play string) string {
 	return sh
 }
 
-func firstPlayable(p *Page) string {
+func firstPlayable(p *ytm.Page) string {
 	for _, s := range p.Sections {
-		if s.Kind == SectionList {
+		if s.Kind == ytm.SectionList {
 			for _, it := range s.Items {
 				if it.Play != "" {
 					return it.Play
@@ -1235,8 +1236,8 @@ func shuffleOf(play string) string {
 	return string(b)
 }
 
-func (a *nativeApp) cards(c *ui.Context, s *scheme, sec Section) {
-	if sec.Kind == SectionGrid {
+func (a *nativeApp) cards(c *ui.Context, s *scheme, sec ytm.Section) {
+	if sec.Kind == ytm.SectionGrid {
 		ui.Row(c).Wrap().Gap(8).PaddingX(pagePad - 12).Children(func() {
 			for _, it := range sec.Items {
 				a.card(c, s, it, 168)
@@ -1341,7 +1342,7 @@ func abs32(v float32) float32 {
 
 // shelfKey tells shelves apart, for their scroll state: by title and first
 // item, since shelves may share a title or have none.
-func shelfKey(kind string, sec Section) string {
+func shelfKey(kind string, sec ytm.Section) string {
 	k := kind + "\x00" + sec.Title
 	if len(sec.Items) > 0 {
 		it := sec.Items[0]
@@ -1353,7 +1354,7 @@ func shelfKey(kind string, sec Section) string {
 // card is a cover with its title: at rest only the cover shows; under the
 // pointer the card's state layer, the cover's elevation and a play button
 // rise, over M3's short and medium durations.
-func (a *nativeApp) card(c *ui.Context, s *scheme, it Item, size float32) {
+func (a *nativeApp) card(c *ui.Context, s *scheme, it ytm.Item, size float32) {
 	w, h := size, size
 	if it.Wide {
 		w = size * 16 / 9
@@ -1416,7 +1417,7 @@ func (a *nativeApp) card(c *ui.Context, s *scheme, it Item, size float32) {
 }
 
 // topResult is the search's top result, as an M3 filled card.
-func (a *nativeApp) topResult(c *ui.Context, s *scheme, it Item) {
+func (a *nativeApp) topResult(c *ui.Context, s *scheme, it ytm.Item) {
 	box := ui.Row(c).Margin(0, pagePad, 8, pagePad).Padding(16).Gap(20).Radius(shapeXL).
 		AlignItems(ui.Center).Cursor(ui.CursorPointer).MaxWidth(600).Transition(colorTransition)
 	box.Background(layer(box, s.ContainerHighest, s.OnSurface))
@@ -1451,7 +1452,7 @@ func (a *nativeApp) topResult(c *ui.Context, s *scheme, it Item) {
 
 // track is a song's row: an M3 list item, its state layer under the
 // pointer, the playing one in the secondary container.
-func (a *nativeApp) track(c *ui.Context, s *scheme, it Item, i int, album bool) {
+func (a *nativeApp) track(c *ui.Context, s *scheme, it ytm.Item, i int, album bool) {
 	cur := a.p.Snapshot()
 	waiting := a.pending(it.VideoID, cur)
 	playing := it.VideoID != "" && it.VideoID == cur.VideoID || waiting
@@ -1555,7 +1556,7 @@ func itoa(n int) string {
 
 // songGrid shows a shelf of songs as columns of four list items that
 // scroll sideways.
-func (a *nativeApp) songGrid(c *ui.Context, s *scheme, sec Section) {
+func (a *nativeApp) songGrid(c *ui.Context, s *scheme, sec ytm.Section) {
 	cur := a.p.Snapshot()
 	const perCol = 4
 	fadedShelf(c, s, shelfKey("grid", sec), func() {

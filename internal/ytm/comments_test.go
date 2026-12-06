@@ -1,4 +1,4 @@
-package main
+package ytm
 
 import (
 	"encoding/json"
@@ -49,7 +49,7 @@ func TestCommentsToken(t *testing.T) {
 	if tok, err := commentsToken(next); err != nil || tok != "TOK" {
 		t.Fatalf("%q %v", tok, err)
 	}
-	if _, err := commentsToken(mustJSON(t, `{}`)); err != errNoComments {
+	if _, err := commentsToken(mustJSON(t, `{}`)); err != ErrNoComments {
 		t.Fatal(err)
 	}
 }

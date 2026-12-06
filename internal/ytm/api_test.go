@@ -1,4 +1,4 @@
-package main
+package ytm
 
 import (
 	"encoding/json"
@@ -52,7 +52,7 @@ func TestParsePageSynthetic(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &j); err != nil {
 		t.Fatal(err)
 	}
-	p := parsePage(j)
+	p := ParsePage(j)
 	if p.Header == nil || p.Header.Title != "Afterglow" || p.Header.Subtitle != "Album • 2026" {
 		t.Fatalf("unexpected header: %+v", p.Header)
 	}
@@ -84,7 +84,7 @@ func TestParseSamples(t *testing.T) {
 		if err := json.Unmarshal(data, &j); err != nil {
 			t.Fatal(err)
 		}
-		p := parsePage(j)
+		p := ParsePage(j)
 		if p.Header != nil {
 			t.Logf("%s header: %q / %q / %q / %q thumb=%v play=%v banner=%v", n, p.Header.Title, p.Header.Strapline, p.Header.Subtitle, p.Header.Second, p.Header.Thumb != "", p.Header.Play != "", p.Header.Banner)
 		}
@@ -117,4 +117,13 @@ func TestParseAccountSettings(t *testing.T) {
 	if _, err := parseAccountSettings(map[string]any{}); err == nil {
 		t.Fatal("no setting should be an error")
 	}
+}
+
+func mustJSON(t *testing.T, s string) obj {
+	t.Helper()
+	var j obj
+	if err := json.Unmarshal([]byte(s), &j); err != nil {
+		t.Fatal(err)
+	}
+	return j
 }

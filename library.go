@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"gophony/internal/ytm"
 	"log"
 	"strings"
 	"time"
@@ -25,14 +26,14 @@ type libraryState struct {
 
 	// The user's playlists, for "Add to playlist": loaded once, on the
 	// first menu that shows them, and again after one is made.
-	mine        []PlaylistOption
+	mine        []ytm.PlaylistOption
 	mineLoading bool
 	mineLoaded  bool
 
 	// The "New playlist" dialog, and the song it will hold.
 	dialog     bool
 	dialogName string
-	dialogSong Item
+	dialogSong ytm.Item
 	creating   bool
 
 	// Songs saved to the library, or taken out, since their page loaded.
@@ -66,7 +67,7 @@ func (a *nativeApp) update(fn func()) {
 }
 
 // songMenu fills the menu of a song: its right-click menu and its "…".
-func (a *nativeApp) songMenu(m *ui.Menu, it Item) {
+func (a *nativeApp) songMenu(m *ui.Menu, it ytm.Item) {
 	m.MaxWidth(300)
 	if m.Item(tr("song.play_next")).Chosen() {
 		a.p.Queue(it.VideoID, true)
@@ -124,10 +125,10 @@ func (a *nativeApp) songMenu(m *ui.Menu, it Item) {
 	if it.AlbumID != "" || it.ArtistID != "" {
 		m.Separator()
 		if it.AlbumID != "" && m.Item(tr("song.go_album")).Chosen() {
-			a.openItem(Item{BrowseID: it.AlbumID})
+			a.openItem(ytm.Item{BrowseID: it.AlbumID})
 		}
 		if it.ArtistID != "" && m.Item(tr("song.go_artist")).Chosen() {
-			a.openItem(Item{BrowseID: it.ArtistID, Round: true})
+			a.openItem(ytm.Item{BrowseID: it.ArtistID, Round: true})
 		}
 	}
 	m.Separator()
@@ -162,7 +163,7 @@ func (a *nativeApp) loadMine() {
 // forgetPlaylist drops the loaded page of a playlist, which is fetched
 // again the next time it shows.
 func (a *nativeApp) forgetPlaylist(id string) {
-	id = bareID(id)
+	id = ytm.BareID(id)
 	for k := range a.pages {
 		if strings.HasPrefix(k, "browse:VL"+id+":") || strings.HasPrefix(k, "browse:"+id+":") {
 			delete(a.pages, k)
@@ -173,7 +174,7 @@ func (a *nativeApp) forgetPlaylist(id string) {
 	}
 }
 
-func (a *nativeApp) addToPlaylist(pl PlaylistOption, it Item) {
+func (a *nativeApp) addToPlaylist(pl ytm.PlaylistOption, it ytm.Item) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -192,7 +193,7 @@ func (a *nativeApp) addToPlaylist(pl PlaylistOption, it Item) {
 
 // removeFromPlaylist takes a song out of the user's playlist: from the
 // page at once, and from YouTube Music; it comes back if that fails.
-func (a *nativeApp) removeFromPlaylist(key, playlistID string, it Item) {
+func (a *nativeApp) removeFromPlaylist(key, playlistID string, it ytm.Item) {
 	pl := a.pages[key]
 	var restore func()
 	if pl != nil && pl.page != nil {
@@ -202,7 +203,7 @@ func (a *nativeApp) removeFromPlaylist(key, playlistID string, it Item) {
 			for ii := range items {
 				if items[ii].SetVideoID == it.SetVideoID {
 					old := items
-					page.Sections[si].Items = append(append([]Item{}, items[:ii]...), items[ii+1:]...)
+					page.Sections[si].Items = append(append([]ytm.Item{}, items[:ii]...), items[ii+1:]...)
 					si := si
 					restore = func() { page.Sections[si].Items = old; pl.rows = nil }
 					pl.rows = nil
@@ -229,7 +230,7 @@ func (a *nativeApp) removeFromPlaylist(key, playlistID string, it Item) {
 	}()
 }
 
-func (a *nativeApp) openNewPlaylist(song Item) {
+func (a *nativeApp) openNewPlaylist(song ytm.Item) {
 	a.lib.dialog, a.lib.dialogName, a.lib.dialogSong = true, "", song
 }
 
@@ -266,7 +267,7 @@ func (a *nativeApp) createPlaylist() {
 
 // toggleSaved saves the album or playlist of h to the library, or takes it
 // out: at once on the page, and back if YouTube Music says no.
-func (a *nativeApp) toggleSaved(h *Header) {
+func (a *nativeApp) toggleSaved(h *ytm.Header) {
 	if h.PlaylistID == "" {
 		return
 	}
@@ -327,7 +328,7 @@ func (a *nativeApp) setInLibrary(videoID, token string, in bool) {
 
 // toggleFollowed follows the artist of h, or stops: at once on the page,
 // and back if YouTube Music says no.
-func (a *nativeApp) toggleFollowed(h *Header) {
+func (a *nativeApp) toggleFollowed(h *ytm.Header) {
 	if h.ChannelID == "" {
 		return
 	}
@@ -415,7 +416,7 @@ type songDrag struct {
 // user's, one to drag to another place, and one to drop another on: a
 // line shows where it would go, before the row as it moves up, after it
 // as it moves down.
-func (a *nativeApp) reorderable(r ui.Element, s *scheme, it Item, i int) {
+func (a *nativeApp) reorderable(r ui.Element, s *scheme, it ytm.Item, i int) {
 	if !a.lib.listEditable || it.SetVideoID == "" {
 		return
 	}
@@ -492,9 +493,9 @@ func (a *nativeApp) moveSong(key, playlistID, set, target string, after bool) {
 // returns the new order and the entry it now comes before ("" for the
 // end). With more to load, nothing goes after the last song loaded, whose
 // next one is not known.
-func moveOrder(items []Item, from, to int, after, more bool) ([]Item, string) {
+func moveOrder(items []ytm.Item, from, to int, after, more bool) ([]ytm.Item, string) {
 	moved := items[from]
-	rest := append(append([]Item{}, items[:from]...), items[from+1:]...)
+	rest := append(append([]ytm.Item{}, items[:from]...), items[from+1:]...)
 	at := to
 	if from < to {
 		at-- // the target moved up by one
@@ -509,13 +510,13 @@ func moveOrder(items []Item, from, to int, after, more bool) ([]Item, string) {
 	if at < len(rest) {
 		successor = rest[at].SetVideoID
 	}
-	return append(append(append([]Item{}, rest[:at]...), moved), rest[at:]...), successor
+	return append(append(append([]ytm.Item{}, rest[:at]...), moved), rest[at:]...), successor
 }
 
 // libraryLabel is how the drawer names a playlist of the library: its
 // title, and, for one YouTube made (an artist's "Top songs", an album's)
 // or one sharing its title with another, who made it.
-func (a *nativeApp) libraryLabel(it Item) string {
+func (a *nativeApp) libraryLabel(it ytm.Item) string {
 	if it.Author == "" {
 		return it.Title
 	}

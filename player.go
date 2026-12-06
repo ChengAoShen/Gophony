@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gophony/internal/ytm"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
@@ -523,7 +524,7 @@ func (p *Player) SetVideoMode(on bool) {
 // OpenOnYouTube opens the currently playing track on YouTube at its current timestamp.
 func (p *Player) OpenOnYouTube() {
 	s := p.Snapshot()
-	if u := youtubeWatchURL(s.VideoID, s.Now()); u != "" {
+	if u := ytm.WatchURL(s.VideoID, s.Now()); u != "" {
 		go mygo.Shell.OpenExternal(u)
 	}
 }

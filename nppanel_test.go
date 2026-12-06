@@ -2,6 +2,7 @@ package main
 
 import (
 	"gophony/internal/config"
+	"gophony/internal/ytm"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ func nowPlayingApp(t *testing.T) (*nativeApp, *ui.Tester) {
 	settings = config.New(englishSettings())
 	p := testPlayer()
 	player = p
-	a := newNativeApp(p, &API{})
+	a := newNativeApp(p, &ytm.API{})
 	a.testUpdates = make(chan func(), 8)
 	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 760)
@@ -31,15 +32,15 @@ func TestLyricsVersionPicker(t *testing.T) {
 	p := testPlayer()
 	auto := &Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}
 	pinyin := &Lyrics{Lines: []LyricLine{{At: 0, Text: "jie dao shang de ni hong"}}, Synced: true, Source: "LRCLIB"}
-	ytm := &Lyrics{Lines: []LyricLine{{Text: "Neon lights along the avenue"}}, Source: "Musixmatch"}
+	ytmLyr := &Lyrics{Lines: []LyricLine{{Text: "Neon lights along the avenue"}}, Source: "Musixmatch"}
 	key := p.Snapshot().MetaKey()
 
 	player = p
-	a := newNativeApp(p, &API{})
+	a := newNativeApp(p, &ytm.API{})
 	a.lyrics[key] = &lyricsLoad{lyrics: auto, auto: auto, track: p.Snapshot().TrackState, versions: []LyricsVersion{
 		{Lyrics: auto, Preview: "Streetlights hum a song in blue"},
 		{Lyrics: pinyin, Preview: "jie dao shang de ni hong", Romanized: true},
-		{Lyrics: ytm, Preview: "Neon lights along the avenue"},
+		{Lyrics: ytmLyr, Preview: "Neon lights along the avenue"},
 	}}
 	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 760)
@@ -70,7 +71,7 @@ func TestLyricsVersionPicker(t *testing.T) {
 	for range 5 {
 		tt.Frame()
 	}
-	if l := a.lyrics[key]; l.lyrics != ytm || l.chosen != 3 || !tt.HasText("Neon lights along the avenue") {
+	if l := a.lyrics[key]; l.lyrics != ytmLyr || l.chosen != 3 || !tt.HasText("Neon lights along the avenue") {
 		t.Fatalf("chosen %d; texts %q", l.chosen, tt.Texts())
 	}
 	tt.Click("Lyrics version")
@@ -89,7 +90,7 @@ func TestLyricsVersionPicker(t *testing.T) {
 // the lyrics back.
 func TestNowPlayingComments(t *testing.T) {
 	a, tt := nowPlayingApp(t)
-	a.comments = &commentsState{video: "abc", count: "1,234 Comments", replies: map[string]*repliesState{}, items: []Comment{
+	a.comments = &commentsState{video: "abc", count: "1,234 Comments", replies: map[string]*repliesState{}, items: []ytm.Comment{
 		{ID: "c1", Author: "@gopher", Text: "The bridge at 2:10 is everything", Published: "2 days ago", Likes: "1.2K", Replies: "2", RepliesToken: "R1"},
 		{ID: "c2", Author: "@nightgophers", Text: "Thank you all for listening", Published: "1 week ago", Creator: true, Hearted: true},
 	}}

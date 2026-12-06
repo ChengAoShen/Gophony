@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"gophony/internal/ytm"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -148,7 +149,7 @@ func (a *nativeApp) loadLyricsVersions(l *lyricsLoad) {
 type commentsState struct {
 	video   string
 	count   string
-	items   []Comment
+	items   []ytm.Comment
 	next    string
 	loading bool // the first page or the next one
 	err     error
@@ -158,7 +159,7 @@ type commentsState struct {
 
 // repliesState is the replies to a comment, shown under it once opened.
 type repliesState struct {
-	items   []Comment
+	items   []ytm.Comment
 	next    string
 	loading bool
 	failed  bool
@@ -167,7 +168,7 @@ type repliesState struct {
 // commentRow is a row of the comments' list.
 type commentRow struct {
 	kind    int // commentTop, commentReply, commentMoreReplies, commentLoading
-	comment Comment
+	comment ytm.Comment
 	parent  string
 }
 
@@ -191,7 +192,7 @@ func (a *nativeApp) commentsFor(video string) *commentsState {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		tok, err := a.api.CommentsToken(ctx, video)
-		var page *CommentPage
+		var page *ytm.CommentPage
 		if err == nil {
 			page, err = a.api.Comments(ctx, tok)
 		}
@@ -301,7 +302,7 @@ func (a *nativeApp) commentsView(c *ui.Context, s *scheme, snap Snapshot) {
 	case cs.loading && len(cs.items) == 0:
 		ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c).Size(36, 36).TextColor(s.Primary) })
 		return
-	case cs.err == errNoComments:
+	case cs.err == ytm.ErrNoComments:
 		commentsMessage(c, s, tr("np.comments_off"))
 		return
 	case cs.err != nil:

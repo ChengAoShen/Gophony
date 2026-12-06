@@ -1,4 +1,4 @@
-package main
+package ytm
 
 import (
 	"testing"
@@ -25,38 +25,38 @@ func TestParseYouTubeURL(t *testing.T) {
 		{"https://www.youtube.com/watch?v=short", false, "", "", 0},
 	}
 	for _, tc := range cases {
-		got, ok := parseYouTubeURL(tc.in)
+		got, ok := ParseURL(tc.in)
 		if ok != tc.ok {
-			t.Errorf("parseYouTubeURL(%q) ok=%v, want %v (got=%+v)", tc.in, ok, tc.ok, got)
+			t.Errorf("ParseURL(%q) ok=%v, want %v (got=%+v)", tc.in, ok, tc.ok, got)
 			continue
 		}
 		if !ok {
 			continue
 		}
 		if got.VideoID != tc.video || got.PlaylistID != tc.playlist || got.StartSeconds != tc.start {
-			t.Errorf("parseYouTubeURL(%q) = %+v, want video=%q list=%q start=%v", tc.in, got, tc.video, tc.playlist, tc.start)
+			t.Errorf("ParseURL(%q) = %+v, want video=%q list=%q start=%v", tc.in, got, tc.video, tc.playlist, tc.start)
 		}
 	}
 }
 
 func TestYouTubeHelpers(t *testing.T) {
-	if got := youtubeWatchURL("dQw4w9WgXcQ", 0); got != "https://www.youtube.com/watch?v=dQw4w9WgXcQ" {
+	if got := WatchURL("dQw4w9WgXcQ", 0); got != "https://www.youtube.com/watch?v=dQw4w9WgXcQ" {
 		t.Errorf("got %q", got)
 	}
-	if got := youtubeWatchURL("dQw4w9WgXcQ", 83.9); got != "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=83s" {
+	if got := WatchURL("dQw4w9WgXcQ", 83.9); got != "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=83s" {
 		t.Errorf("got %q", got)
 	}
-	if got := youtubeWatchURL("", 30); got != "" {
+	if got := WatchURL("", 30); got != "" {
 		t.Errorf("expected empty URL for empty videoID, got %q", got)
 	}
-	ep := youtubeTarget{VideoID: "dQw4w9WgXcQ", StartSeconds: 45}.watchEndpointJSON()
+	ep := Target{VideoID: "dQw4w9WgXcQ", StartSeconds: 45}.WatchEndpoint()
 	if ep != `{"watchEndpoint":{"startTimeSeconds":45,"videoId":"dQw4w9WgXcQ"}}` {
 		t.Errorf("unexpected endpoint JSON: %s", ep)
 	}
-	if bid := (youtubeTarget{PlaylistID: "PL123"}).browseID(); bid != "VLPL123" {
+	if bid := (Target{PlaylistID: "PL123"}).BrowseID(); bid != "VLPL123" {
 		t.Errorf("expected VLPL123, got %q", bid)
 	}
-	if bid := (youtubeTarget{PlaylistID: "OLAK5uy_test"}).browseID(); bid != "OLAK5uy_test" {
+	if bid := (Target{PlaylistID: "OLAK5uy_test"}).BrowseID(); bid != "OLAK5uy_test" {
 		t.Errorf("expected OLAK5uy_test, got %q", bid)
 	}
 }

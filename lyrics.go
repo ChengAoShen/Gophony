@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"gophony/internal/i18n"
+	"gophony/internal/ytm"
 	"math"
 	"net/http"
 	"net/url"
@@ -39,7 +40,7 @@ var errNoLyrics = errors.New("no lyrics for this track")
 // LRCLIB often has several versions of a song's lyrics: for a song titled
 // in Chinese, Japanese or Korean, some are romanized (pinyin, romaji),
 // which are taken only when there is nothing in the song's own script.
-func fetchLyrics(ctx context.Context, api *API, s TrackState) (*Lyrics, error) {
+func fetchLyrics(ctx context.Context, api *ytm.API, s TrackState) (*Lyrics, error) {
 	tracks := lyricsTracks(ctx, api, s)
 	cjk := tracksCJK(tracks)
 	for _, t := range tracks {
@@ -66,7 +67,7 @@ func fetchLyrics(ctx context.Context, api *API, s TrackState) (*Lyrics, error) {
 // lyrics in pinyin if at all. The names in the language of the app, when
 // it is Chinese, Japanese or Korean, else in Chinese for a track named in
 // those scripts, are the artist's own.
-func lyricsTracks(ctx context.Context, api *API, s TrackState) []TrackState {
+func lyricsTracks(ctx context.Context, api *ytm.API, s TrackState) []TrackState {
 	hl := i18n.Current()
 	if !strings.HasPrefix(hl, "zh") && hl != "ja" && hl != "ko" {
 		if !hasCJK(s.Title + s.Artist) {
@@ -98,35 +99,6 @@ func tracksCJK(tracks []TrackState) bool {
 		}
 	}
 	return false
-}
-
-// TrackNames is the title, artist and album of videoID in the language hl,
-// as YouTube Music's queue shows them.
-func (a *API) TrackNames(ctx context.Context, videoID, hl string) (title, artist, album string, err error) {
-	out, err := a.callIn(ctx, "next", map[string]any{"videoId": videoID}, hl)
-	if err != nil {
-		return "", "", "", err
-	}
-	title, artist, album = trackNames(out, videoID)
-	return title, artist, album, nil
-}
-
-// trackNames reads videoID's names from a next response.
-func trackNames(out obj, videoID string) (title, artist, album string) {
-	walk(out, func(o obj) bool {
-		r, ok := o["playlistPanelVideoRenderer"].(obj)
-		if !ok || str(r, "videoId") != videoID {
-			return false
-		}
-		title = runs(r["title"])
-		parts := strings.Split(runs(r["longBylineText"]), " • ")
-		artist = strings.TrimSpace(parts[0])
-		if len(parts) >= 3 {
-			album = strings.TrimSpace(parts[1])
-		}
-		return true
-	})
-	return title, artist, album
 }
 
 // romanized reports whether rec's lyrics are the song's in Latin letters:
@@ -263,64 +235,6 @@ func plainLines(s string) []LyricLine {
 	return out
 }
 
-// ytmLyrics reads YouTube Music's lyrics tab: the "next" response names
-// a browse page (MPLY…) whose description shelf holds them.
-func ytmLyrics(ctx context.Context, api *API, videoID string) (*Lyrics, error) {
-	if api == nil || videoID == "" {
-		return nil, errNoLyrics
-	}
-	next, err := api.call(ctx, "next", map[string]any{"videoId": videoID})
-	if err != nil {
-		return nil, err
-	}
-	id := ""
-	walk(next, func(o obj) bool {
-		if b, ok := o["browseEndpoint"].(obj); ok {
-			if s, _ := b["browseId"].(string); strings.HasPrefix(s, "MPLY") {
-				id = s
-				return true
-			}
-		}
-		return false
-	})
-	if id == "" {
-		return nil, errNoLyrics
-	}
-	page, err := api.call(ctx, "browse", map[string]any{"browseId": id})
-	if err != nil {
-		return nil, err
-	}
-	shelf, _ := find(page, "musicDescriptionShelfRenderer").(obj)
-	text := runs(get(shelf, "description"))
-	if strings.TrimSpace(text) == "" {
-		return nil, errNoLyrics
-	}
-	src := strings.TrimPrefix(runs(get(shelf, "footer")), "Source: ")
-	return &Lyrics{Lines: plainLines(text), Source: src}, nil
-}
-
-// walk calls fn on every object inside o until fn returns true.
-func walk(o any, fn func(obj) bool) bool {
-	switch v := o.(type) {
-	case obj:
-		if fn(v) {
-			return true
-		}
-		for _, x := range v {
-			if walk(x, fn) {
-				return true
-			}
-		}
-	case []any:
-		for _, x := range v {
-			if walk(x, fn) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // lineAt returns the index of the synced line playing at t, -1 before
 // the first.
 func (l *Lyrics) lineAt(t float64) int {
@@ -341,7 +255,7 @@ const maxLyricsVersions = 8
 // lyricsVersions lists the track's lyrics: LRCLIB's of its length, the
 // same text once (it often has a song several times, a few milliseconds
 // apart), synced first and romanized last; then YouTube Music's.
-func lyricsVersions(ctx context.Context, api *API, s TrackState) ([]LyricsVersion, error) {
+func lyricsVersions(ctx context.Context, api *ytm.API, s TrackState) ([]LyricsVersion, error) {
 	var out []LyricsVersion
 	var lrcErr error
 	tracks := lyricsTracks(ctx, api, s)
@@ -447,4 +361,16 @@ func lyricsPreview(l *Lyrics) string {
 		first = string(r[:41]) + "…"
 	}
 	return first
+}
+
+// ytmLyrics are YouTube Music's own lyrics of videoID, which are plain.
+func ytmLyrics(ctx context.Context, api *ytm.API, videoID string) (*Lyrics, error) {
+	text, src, err := api.Lyrics(ctx, videoID)
+	if errors.Is(err, ytm.ErrNoLyrics) {
+		return nil, errNoLyrics
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &Lyrics{Lines: plainLines(text), Source: src}, nil
 }

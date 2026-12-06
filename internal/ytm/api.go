@@ -1,4 +1,4 @@
-package main
+package ytm
 
 import (
 	"context"
@@ -111,6 +111,17 @@ type API struct {
 	page func() *mygo.Page
 }
 
+// New is the API of the player page that page returns, once it is there.
+func New(page func() *mygo.Page) *API { return &API{page: page} }
+
+// Page is the player page, or nil before it is there.
+func (a *API) Page() *mygo.Page {
+	if a == nil || a.page == nil {
+		return nil
+	}
+	return a.page()
+}
+
 func (a *API) call(ctx context.Context, endpoint string, body map[string]any) (map[string]any, error) {
 	return a.callIn(ctx, endpoint, body, i18n.Current())
 }
@@ -157,7 +168,7 @@ func (a *API) Browse(ctx context.Context, id, params string) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parsePage(j), nil
+	return ParsePage(j), nil
 }
 
 // More fetches the next part of a page.
@@ -166,7 +177,7 @@ func (a *API) More(ctx context.Context, token string) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parsePage(j), nil
+	return ParsePage(j), nil
 }
 
 // Search searches YouTube Music.
@@ -175,7 +186,7 @@ func (a *API) Search(ctx context.Context, q string) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parsePage(j), nil
+	return ParsePage(j), nil
 }
 
 // Account is who the player page is signed in as.
@@ -293,8 +304,8 @@ type PlaylistOption struct {
 	Has bool
 }
 
-// bareID is a playlist's ID without the VL its page's browseId has.
-func bareID(id string) string { return strings.TrimPrefix(id, "VL") }
+// BareID is a playlist's ID without the VL its page's browseId has.
+func BareID(id string) string { return strings.TrimPrefix(id, "VL") }
 
 // MyPlaylists lists the playlists a song can be added to: the user's own,
 // most recent first, each marked if it holds videoID already.
@@ -333,7 +344,7 @@ func parseMyPlaylists(j obj) []PlaylistOption {
 
 // editPlaylist applies actions to a playlist of the user's.
 func (a *API) editPlaylist(ctx context.Context, playlistID string, actions ...obj) error {
-	j, err := a.call(ctx, "browse/edit_playlist", map[string]any{"playlistId": bareID(playlistID), "actions": actions})
+	j, err := a.call(ctx, "browse/edit_playlist", map[string]any{"playlistId": BareID(playlistID), "actions": actions})
 	if err != nil {
 		return err
 	}
@@ -413,7 +424,7 @@ func (a *API) SavePlaylist(ctx context.Context, playlistID string, save bool) er
 	if save {
 		ep = "like/like"
 	}
-	_, err := a.call(ctx, ep, map[string]any{"target": map[string]any{"playlistId": bareID(playlistID)}})
+	_, err := a.call(ctx, ep, map[string]any{"target": map[string]any{"playlistId": BareID(playlistID)}})
 	return err
 }
 
@@ -524,7 +535,7 @@ func endpointJSON(o any) string {
 	return string(b)
 }
 
-func parsePage(j obj) *Page {
+func ParsePage(j obj) *Page {
 	p := &Page{}
 	p.Header = parseHeader(j)
 	var walk func(o any)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"gophony/internal/ytm"
 	"log"
 	"net/url"
 	"strings"
@@ -21,7 +22,7 @@ type nativeApp struct {
 	win      *mygo.Window
 	playerWV *mygo.WebView
 	router   *ui.Router
-	api      *API
+	api      *ytm.API
 	p        *Player
 
 	query  string
@@ -36,23 +37,23 @@ type nativeApp struct {
 	comments   *commentsState
 	// testUpdates takes what update runs, in tests, which have no window.
 	testUpdates chan func()
-	previews    map[string]*Header // optimistic headers for Hero container transforms
+	previews    map[string]*ytm.Header // optimistic headers for Hero container transforms
 	lists       map[string]*ui.ListState
 	gen         uint64 // bumped on reset() so stale in-flight fetches are ignored
 	ctx         context.Context
 	cancel      context.CancelFunc
 
 	loggedIn  bool
-	account   Account         // who is signed in, for Settings and the drawer
-	acct      AccountSettings // the account's settings, for Settings; Quality 0 until known
-	acctAsked bool            // asked for them already
+	account   ytm.Account         // who is signed in, for Settings and the drawer
+	acct      ytm.AccountSettings // the account's settings, for Settings; Quality 0 until known
+	acctAsked bool                // asked for them already
 	// lib is what the song menus and the playlist dialog keep
 	// (library.go).
 	lib libraryState
 	// The Last.fm API account typed in Settings, before it is saved.
 	lfmKey, lfmSecret string
 	lfmFilled         bool
-	library           []Item
+	library           []ytm.Item
 	libLoaded         bool
 
 	sheet            string // the side sheet open: "", "queue" or "eq"
@@ -108,7 +109,7 @@ type QueueItem struct {
 }
 
 type pageLoad struct {
-	page     *Page
+	page     *ytm.Page
 	err      error
 	loading  bool
 	more     bool      // a continuation is loading
@@ -121,17 +122,17 @@ type pageLoad struct {
 	rowsSig [4]int
 	shuffle map[string]string // shuffleOf, by play endpoint
 
-	fetch func(context.Context) (*Page, error) // fetches the page again
+	fetch func(context.Context) (*ytm.Page, error) // fetches the page again
 }
 
-func newNativeApp(p *Player, api *API) *nativeApp {
+func newNativeApp(p *Player, api *ytm.API) *nativeApp {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &nativeApp{
 		router:   newRouter(),
 		api:      api,
 		p:        p,
 		pages:    map[string]*pageLoad{},
-		previews: map[string]*Header{},
+		previews: map[string]*ytm.Header{},
 		lists:    map[string]*ui.ListState{},
 		lyrics:   map[string]*lyricsLoad{},
 		ctx:      ctx,
@@ -177,7 +178,7 @@ func (a *nativeApp) open(width, height int) *mygo.Window {
 // ---- data -----------------------------------------------------------------
 
 // load fetches a page once, keyed by its route, and keeps it.
-func (a *nativeApp) load(key string, fetch func(context.Context) (*Page, error)) *pageLoad {
+func (a *nativeApp) load(key string, fetch func(context.Context) (*ytm.Page, error)) *pageLoad {
 	if pl, ok := a.pages[key]; ok {
 		return pl
 	}
@@ -186,7 +187,7 @@ func (a *nativeApp) load(key string, fetch func(context.Context) (*Page, error))
 	gen, ctx := a.gen, a.ctx
 	go func() {
 		start := time.Now()
-		page, err := retry(ctx, func() (*Page, error) { return fetch(ctx) })
+		page, err := retry(ctx, func() (*ytm.Page, error) { return fetch(ctx) })
 		if debugMode {
 			n := 0
 			if page != nil {
@@ -234,7 +235,7 @@ func (a *nativeApp) revalidate(key string) {
 	pl.fresh = true
 	gen, ctx, fetch := a.gen, a.ctx, pl.fetch
 	go func() {
-		page, err := retry(ctx, func() (*Page, error) { return fetch(ctx) })
+		page, err := retry(ctx, func() (*ytm.Page, error) { return fetch(ctx) })
 		a.update(func() {
 			if a.gen != gen || a.pages[key] != pl {
 				return
@@ -263,7 +264,7 @@ func (a *nativeApp) loadMore(pl *pageLoad) {
 	token := pl.page.Continuation
 	gen, ctx := a.gen, a.ctx
 	go func() {
-		more, err := retry(ctx, func() (*Page, error) { return a.api.More(ctx, token) })
+		more, err := retry(ctx, func() (*ytm.Page, error) { return a.api.More(ctx, token) })
 		if a.win == nil {
 			return
 		}
@@ -282,7 +283,7 @@ func (a *nativeApp) loadMore(pl *pageLoad) {
 			pl.page.Continuation = more.Continuation
 			for _, s := range more.Sections {
 				// A playlist's next songs continue its list.
-				if n := len(pl.page.Sections); n > 0 && s.Title == "" && s.Kind == SectionList && pl.page.Sections[n-1].Kind == SectionList {
+				if n := len(pl.page.Sections); n > 0 && s.Title == "" && s.Kind == ytm.SectionList && pl.page.Sections[n-1].Kind == ytm.SectionList {
 					pl.page.Sections[n-1].Items = append(pl.page.Sections[n-1].Items, s.Items...)
 					continue
 				}
@@ -293,13 +294,13 @@ func (a *nativeApp) loadMore(pl *pageLoad) {
 }
 
 // retry tries again on transient startup/network errors while respecting ctx.
-func retry(ctx context.Context, fn func() (*Page, error)) (*Page, error) {
+func retry(ctx context.Context, fn func() (*ytm.Page, error)) (*ytm.Page, error) {
 	var err error
 	for i := range 6 {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		var p *Page
+		var p *ytm.Page
 		if p, err = fn(); err == nil {
 			return p, nil
 		}
@@ -336,7 +337,7 @@ func (a *nativeApp) reset() {
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.pages = map[string]*pageLoad{}
-	a.previews = map[string]*Header{}
+	a.previews = map[string]*ytm.Header{}
 	a.library, a.libLoaded = nil, false
 }
 
@@ -389,7 +390,7 @@ func (a *nativeApp) setLoggedIn(on bool) {
 		return
 	}
 	a.loggedIn = on
-	a.acct, a.acctAsked = AccountSettings{}, false
+	a.acct, a.acctAsked = ytm.AccountSettings{}, false
 	a.reset()
 	if a.win != nil {
 		a.win.Invalidate()
@@ -453,12 +454,12 @@ func (a *nativeApp) loadLibrary() {
 	a.libLoaded = true
 	gen, ctx := a.gen, a.ctx
 	go func() {
-		page, err := retry(ctx, func() (*Page, error) { return a.api.Browse(ctx, "FEmusic_liked_playlists", "") })
+		page, err := retry(ctx, func() (*ytm.Page, error) { return a.api.Browse(ctx, "FEmusic_liked_playlists", "") })
 		if err != nil {
 			log.Println("library:", err)
 			return
 		}
-		var items []Item
+		var items []ytm.Item
 		for _, s := range page.Sections {
 			for _, it := range s.Items {
 				if it.BrowseID != "" && it.BrowseID != "VLLM" {
@@ -479,10 +480,10 @@ func (a *nativeApp) loadLibrary() {
 }
 
 func (a *nativeApp) refreshQueue() {
-	if a.queueBusy || a.api == nil || a.api.page == nil {
+	if a.queueBusy || a.api == nil {
 		return
 	}
-	pg := a.api.page()
+	pg := a.api.Page()
 	if pg == nil {
 		return
 	}
@@ -534,13 +535,13 @@ func (a *nativeApp) submitSearch(raw string) {
 	if q == "" {
 		return
 	}
-	if yt, ok := parseYouTubeURL(q); ok {
+	if yt, ok := ytm.ParseURL(q); ok {
 		a.query = ""
 		if yt.VideoID != "" {
-			a.play(yt.watchEndpointJSON())
+			a.play(yt.WatchEndpoint())
 			return
 		}
-		if bid := yt.browseID(); bid != "" {
+		if bid := yt.BrowseID(); bid != "" {
 			a.router.Push("/browse/" + url.PathEscape(bid))
 			return
 		}
@@ -574,13 +575,13 @@ func (a *nativeApp) pending(videoID string, cur Snapshot) bool {
 	return true
 }
 
-func (a *nativeApp) openItem(it Item) {
+func (a *nativeApp) openItem(it ytm.Item) {
 	if it.Opens() {
 		if it.Thumb != "" || it.Title != "" {
 			if len(a.previews) > 64 {
 				clear(a.previews)
 			}
-			a.previews[it.BrowseID] = &Header{
+			a.previews[it.BrowseID] = &ytm.Header{
 				Title:    it.Title,
 				Subtitle: it.Subtitle,
 				Thumb:    it.Thumb,
