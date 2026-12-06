@@ -9,11 +9,50 @@
 //  2. Reports the player's state to Go (Bridge.Report) when it changes,
 //     and once a second while playing.
 //  3. Exposes window.__gophony, the commands Go runs with Page.Eval.
+//  4. Asks YouTube Music for everything in the app's language
+//     (window.__gophonyHL), as the app's own pages are, not the account's:
+//     in English, YouTube Music gives many Chinese artists a Latin name.
 //
 // It never uses innerHTML: YouTube enforces Trusted Types.
 (() => {
   "use strict";
   if (location.hostname !== "music.youtube.com" || window.__gophony) return;
+
+  // ---- 0. The app's language ------------------------------------------
+  // The page's requests to YouTube Music's API carry the language to answer
+  // in, the account's; the queue, the player bar and the track's metadata
+  // come in it. Each is sent in the app's instead.
+  const realFetch = window.fetch;
+  const withLang = (body) => {
+    const hl = window.__gophonyHL;
+    if (!hl || typeof body !== "string") return null;
+    try {
+      const j = JSON.parse(body);
+      const client = j && j.context && j.context.client;
+      if (!client || client.hl === hl) return null;
+      client.hl = hl;
+      return JSON.stringify(j);
+    } catch (_) {
+      return null;
+    }
+  };
+  window.fetch = function (input, init) {
+    try {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input && input.url;
+      if (url && url.includes("/youtubei/v1/")) {
+        if (init && init.body !== undefined) {
+          const body = withLang(init.body);
+          if (body) init = Object.assign({}, init, { body });
+        } else if (input instanceof Request && input.method === "POST") {
+          return input.clone().text().then((text) => {
+            const body = withLang(text);
+            return realFetch.call(window, body ? new Request(input, { body }) : input);
+          });
+        }
+      }
+    } catch (_) {}
+    return realFetch.call(this, input, init);
+  };
 
   // ---- 1. Media Session shim ------------------------------------------
   const handlers = Object.create(null);

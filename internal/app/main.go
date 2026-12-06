@@ -145,6 +145,16 @@ func windowMenu() *mygo.MenuItem {
 	}}
 }
 
+// setPageLanguage makes the player page ask YouTube Music in lang from now
+// on: the next track, the queue.
+func setPageLanguage(lang string) {
+	mygo.RunOnMain(func() {
+		if p := playerPage(); p != nil {
+			go p.Eval("window.__gophonyHL = " + jsString(lang))
+		}
+	})
+}
+
 func preloadScript() string {
 	var b strings.Builder
 	b.WriteString("(() => {\n")
@@ -158,6 +168,7 @@ func preloadScript() string {
 	if nativeMediaSession {
 		b.WriteString("window.__gophonyNativeSession = true;\n")
 	}
+	b.WriteString("window.__gophonyHL = " + jsString(i18n.Current()) + ";\n")
 	b.WriteString(bridgeJS)
 	return b.String()
 }
@@ -378,6 +389,7 @@ func applySettings(s config.Settings) {
 	if l := i18n.Current(); l != shownLang {
 		first := shownLang == ""
 		shownLang = l
+		setPageLanguage(l)
 		// The pages came in the old language: fetch them again.
 		mygo.RunOnMain(func() {
 			if first {
