@@ -2,6 +2,7 @@ package main
 
 import (
 	"gophony/internal/config"
+	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"testing"
 	"time"
@@ -30,14 +31,14 @@ func nowPlayingApp(t *testing.T) (*nativeApp, *ui.Tester) {
 func TestLyricsVersionPicker(t *testing.T) {
 	settings = config.New(englishSettings())
 	p := testPlayer()
-	auto := &Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}
-	pinyin := &Lyrics{Lines: []LyricLine{{At: 0, Text: "jie dao shang de ni hong"}}, Synced: true, Source: "LRCLIB"}
-	ytmLyr := &Lyrics{Lines: []LyricLine{{Text: "Neon lights along the avenue"}}, Source: "Musixmatch"}
+	auto := &lyrics.Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}
+	pinyin := &lyrics.Lyrics{Lines: []lyrics.Line{{At: 0, Text: "jie dao shang de ni hong"}}, Synced: true, Source: "LRCLIB"}
+	ytmLyr := &lyrics.Lyrics{Lines: []lyrics.Line{{Text: "Neon lights along the avenue"}}, Source: "Musixmatch"}
 	key := p.Snapshot().MetaKey()
 
 	player = p
 	a := newNativeApp(p, &ytm.API{})
-	a.lyrics[key] = &lyricsLoad{lyrics: auto, auto: auto, track: p.Snapshot().TrackState, versions: []LyricsVersion{
+	a.lyrics[key] = &lyricsLoad{lyrics: auto, auto: auto, track: p.Snapshot().TrackState, versions: []lyrics.Version{
 		{Lyrics: auto, Preview: "Streetlights hum a song in blue"},
 		{Lyrics: pinyin, Preview: "jie dao shang de ni hong", Romanized: true},
 		{Lyrics: ytmLyr, Preview: "Neon lights along the avenue"},

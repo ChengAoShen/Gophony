@@ -126,7 +126,7 @@ func (d *desktopLyrics) line(c *ui.Context, snap Snapshot) (cur string, wake tim
 	}
 	lines := l.lyrics.Lines
 	now := snap.Now() + lyricLead
-	i := l.lyrics.lineAt(now)
+	i := l.lyrics.LineAt(now)
 	if i < 0 {
 		// Before the first line: the song, until it starts.
 		return byline, time.Duration((lines[0].At - now) * float64(time.Second))

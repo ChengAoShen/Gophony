@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"gophony/internal/config"
 	"gophony/internal/i18n"
+	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"log"
 	"net/url"
@@ -61,6 +62,7 @@ func main() {
 		log.Println("settings:", err)
 	}
 	settings = config.Load(dir)
+	lyrics.UserAgent = appName + " " + appVersion + " (" + repoURL + ")"
 	// Discord follows the player: a new track, a pause, a seek.
 	go discord.run(player)
 	go lastfm.run(player)

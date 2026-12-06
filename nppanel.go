@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"time"
 
@@ -128,15 +129,15 @@ func (a *nativeApp) loadLyricsVersions(l *lyricsLoad) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		vs, err := lyricsVersions(ctx, a.api, track)
+		vs, err := lyrics.Versions(ctx, a.api, track.lyricsTrack())
 		a.update(func() {
 			l.versionsLoading = false
-			if err != nil && err != errNoLyrics {
+			if err != nil && err != lyrics.ErrNotFound {
 				l.versionsFailed = true
 				return
 			}
 			if vs == nil {
-				vs = []LyricsVersion{}
+				vs = []lyrics.Version{}
 			}
 			l.versions = vs
 		})

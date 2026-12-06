@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"gophony/internal/config"
 	"gophony/internal/i18n"
+	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"image"
 	"image/png"
@@ -15,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	xdraw "golang.org/x/image/draw"
 
@@ -301,21 +301,10 @@ func (a *nativeApp) homeTitle() string {
 		return tr("nav.home")
 	}
 	name := a.account.Name
-	if f := strings.Fields(name); len(f) > 1 && !hasCJK(name) {
+	if f := strings.Fields(name); len(f) > 1 && !lyrics.HasCJK(name) {
 		name = f[0] // "Ada Lovelace" → "Ada"; 张三 stays whole
 	}
 	return fmt.Sprintf(tr("home.greeting"), name)
-}
-
-// hasCJK reports whether s has Chinese, Japanese or Korean in it, whose
-// names are not cut at a space.
-func hasCJK(s string) bool {
-	for _, r := range s {
-		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
-			return true
-		}
-	}
-	return false
 }
 
 // appLogo is the app's icon, small, for the drawer when no one is signed

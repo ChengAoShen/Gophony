@@ -1,4 +1,6 @@
-package main
+// Package lyrics finds a song's lyrics: synced ones from LRCLIB, an open
+// database of them, or YouTube Music's own, which are plain.
+package lyrics
 
 import (
 	"context"
@@ -21,28 +23,45 @@ import (
 // Lyrics are a track's words: lines with the time each starts at when
 // they are synced, or plain lines.
 type Lyrics struct {
-	Lines  []LyricLine
+	Lines  []Line
 	Synced bool
 	Source string // who provides them, shown under them
 }
 
-type LyricLine struct {
+type Line struct {
 	At   float64 // seconds; 0 for plain lyrics
 	Text string
 }
 
-var errNoLyrics = errors.New("no lyrics for this track")
+// Track is a song as the lyrics are looked up by.
+type Track struct {
+	VideoID, Title, Artist, Album string
+	Duration                      float64 // seconds
+}
 
-// fetchLyrics finds the track's lyrics: synced ones from LRCLIB, an open
+// HasCJK reports whether s has Chinese, Japanese or Korean in it.
+func HasCJK(s string) bool {
+	for _, r := range s {
+		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
+			return true
+		}
+	}
+	return false
+}
+
+// ErrNotFound is there being no lyrics for a track.
+var ErrNotFound = errors.New("no lyrics for this track")
+
+// Fetch finds the track's lyrics: synced ones from LRCLIB, an open
 // database of lyrics, which gets the track's title, artist, album and
 // length and nothing else; or else YouTube Music's own, which are plain.
 //
 // LRCLIB often has several versions of a song's lyrics: for a song titled
 // in Chinese, Japanese or Korean, some are romanized (pinyin, romaji),
 // which are taken only when there is nothing in the song's own script.
-func fetchLyrics(ctx context.Context, api *ytm.API, s TrackState) (*Lyrics, error) {
-	tracks := lyricsTracks(ctx, api, s)
-	cjk := tracksCJK(tracks)
+func Fetch(ctx context.Context, api *ytm.API, s Track) (*Lyrics, error) {
+	tracks := names(ctx, api, s)
+	cjk := anyCJK(tracks)
 	for _, t := range tracks {
 		if l, err := lrclib(ctx, t, true, cjk); err == nil && l.Synced {
 			return l, nil
@@ -56,10 +75,10 @@ func fetchLyrics(ctx context.Context, api *ytm.API, s TrackState) (*Lyrics, erro
 			return l, nil
 		}
 	}
-	return nil, errNoLyrics
+	return nil, ErrNotFound
 }
 
-// lyricsTracks is the track as LRCLIB may know it: by its names in the
+// names is the track as LRCLIB may know it: by its names in the
 // language of its artist first, then as the player shows it. The page
 // shows them in the account's language, and YouTube Music gives many
 // Chinese, Japanese and Korean artists a Latin name in English (周传雄 is
@@ -67,34 +86,34 @@ func fetchLyrics(ctx context.Context, api *ytm.API, s TrackState) (*Lyrics, erro
 // lyrics in pinyin if at all. The names in the language of the app, when
 // it is Chinese, Japanese or Korean, else in Chinese for a track named in
 // those scripts, are the artist's own.
-func lyricsTracks(ctx context.Context, api *ytm.API, s TrackState) []TrackState {
+func names(ctx context.Context, api *ytm.API, s Track) []Track {
 	hl := i18n.Current()
 	if !strings.HasPrefix(hl, "zh") && hl != "ja" && hl != "ko" {
-		if !hasCJK(s.Title + s.Artist) {
-			return []TrackState{s}
+		if !HasCJK(s.Title + s.Artist) {
+			return []Track{s}
 		}
 		hl = "zh-CN"
 	}
 	if s.VideoID == "" || api == nil {
-		return []TrackState{s}
+		return []Track{s}
 	}
 	title, artist, album, err := api.TrackNames(ctx, s.VideoID, hl)
 	if err != nil || title == "" || artist == "" || title == s.Title && artist == s.Artist {
-		return []TrackState{s}
+		return []Track{s}
 	}
 	n := s
 	n.Title, n.Artist = title, artist
 	if s.Album != "" && album != "" {
 		n.Album = album
 	}
-	return []TrackState{n, s}
+	return []Track{n, s}
 }
 
-// tracksCJK reports whether any of the track's names is in Chinese,
+// anyCJK reports whether any of the track's names is in Chinese,
 // Japanese or Korean: its lyrics then are too.
-func tracksCJK(tracks []TrackState) bool {
+func anyCJK(tracks []Track) bool {
 	for _, t := range tracks {
-		if hasCJK(t.Title + t.Artist) {
+		if HasCJK(t.Title + t.Artist) {
 			return true
 		}
 	}
@@ -106,13 +125,13 @@ func tracksCJK(tracks []TrackState) bool {
 // have none of their letters.
 func (rec lrcRecord) romanized(cjk bool) bool {
 	text := rec.SyncedLyrics + rec.PlainLyrics
-	return strings.TrimSpace(text) != "" && cjk && !hasCJK(text)
+	return strings.TrimSpace(text) != "" && cjk && !HasCJK(text)
 }
 
 // lrclibBase is LRCLIB's API.
 var lrclibBase = "https://lrclib.net/api"
 
-var lyricsClient = &http.Client{Timeout: 8 * time.Second}
+var client = &http.Client{Timeout: 8 * time.Second}
 
 type lrcRecord struct {
 	TrackName    string  `json:"trackName"`
@@ -125,9 +144,9 @@ type lrcRecord struct {
 
 // lrclib finds the track's lyrics on LRCLIB; with original, none that are
 // romanized for a track named in Chinese, Japanese or Korean (cjk).
-func lrclib(ctx context.Context, s TrackState, original, cjk bool) (*Lyrics, error) {
+func lrclib(ctx context.Context, s Track, original, cjk bool) (*Lyrics, error) {
 	if s.Title == "" || s.Artist == "" {
-		return nil, errNoLyrics
+		return nil, ErrNotFound
 	}
 	artist := strings.TrimSpace(strings.Split(s.Artist, " • ")[0])
 	q := url.Values{"track_name": {s.Title}, "artist_name": {artist}}
@@ -171,27 +190,30 @@ func lrclib(ctx context.Context, s TrackState, original, cjk bool) (*Lyrics, err
 			}
 		}
 		if !got {
-			return nil, errNoLyrics
+			return nil, ErrNotFound
 		}
 	}
 	if rec.SyncedLyrics != "" {
-		if lines := parseLRC(rec.SyncedLyrics); len(lines) > 0 {
+		if lines := ParseLRC(rec.SyncedLyrics); len(lines) > 0 {
 			return &Lyrics{Lines: lines, Synced: true, Source: "LRCLIB"}, nil
 		}
 	}
 	if rec.PlainLyrics != "" {
 		return &Lyrics{Lines: plainLines(rec.PlainLyrics), Source: "LRCLIB"}, nil
 	}
-	return nil, errNoLyrics
+	return nil, ErrNotFound
 }
+
+// UserAgent names the app to LRCLIB, as it asks; the app sets it.
+var UserAgent = "Gophony"
 
 func getJSON(ctx context.Context, u string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", appName+" "+appVersion+" ("+repoURL+")")
-	resp, err := lyricsClient.Do(req)
+	req.Header.Set("User-Agent", UserAgent)
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -204,9 +226,9 @@ func getJSON(ctx context.Context, u string, v any) error {
 
 var lrcTag = regexp.MustCompile(`\[(\d+):(\d+(?:[.:]\d+)?)\]`)
 
-// parseLRC reads LRC: lines led by one or more [mm:ss.xx] times.
-func parseLRC(s string) []LyricLine {
-	var out []LyricLine
+// ParseLRC reads LRC: lines led by one or more [mm:ss.xx] times.
+func ParseLRC(s string) []Line {
+	var out []Line
 	for _, raw := range strings.Split(s, "\n") {
 		tags := lrcTag.FindAllStringSubmatchIndex(raw, -1)
 		if len(tags) == 0 {
@@ -216,7 +238,7 @@ func parseLRC(s string) []LyricLine {
 		for _, t := range tags {
 			m, _ := strconv.Atoi(raw[t[2]:t[3]])
 			sec, _ := strconv.ParseFloat(strings.Replace(raw[t[4]:t[5]], ":", ".", 1), 64)
-			out = append(out, LyricLine{At: float64(m)*60 + sec, Text: text})
+			out = append(out, Line{At: float64(m)*60 + sec, Text: text})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At < out[j].At })
@@ -227,39 +249,39 @@ func parseLRC(s string) []LyricLine {
 	return out
 }
 
-func plainLines(s string) []LyricLine {
-	var out []LyricLine
+func plainLines(s string) []Line {
+	var out []Line
 	for _, l := range strings.Split(strings.ReplaceAll(s, "\r", ""), "\n") {
-		out = append(out, LyricLine{Text: strings.TrimSpace(l)})
+		out = append(out, Line{Text: strings.TrimSpace(l)})
 	}
 	return out
 }
 
-// lineAt returns the index of the synced line playing at t, -1 before
+// LineAt returns the index of the synced line playing at t, -1 before
 // the first.
-func (l *Lyrics) lineAt(t float64) int {
+func (l *Lyrics) LineAt(t float64) int {
 	return sort.Search(len(l.Lines), func(i int) bool { return l.Lines[i].At > t }) - 1
 }
 
-// LyricsVersion is one of a track's lyrics, for the user to pick when the
+// Version is one of a track's lyrics, for the user to pick when the
 // one chosen for them is not the one they want.
-type LyricsVersion struct {
+type Version struct {
 	Lyrics    *Lyrics
 	Preview   string // a line of it, to tell the versions apart
 	Romanized bool   // in Latin letters, for a song in Chinese, Japanese or Korean
 }
 
-// maxLyricsVersions is as many versions as the menu lists.
-const maxLyricsVersions = 8
+// maxVersions is as many versions as the menu lists.
+const maxVersions = 8
 
-// lyricsVersions lists the track's lyrics: LRCLIB's of its length, the
+// Versions lists the track's lyrics: LRCLIB's of its length, the
 // same text once (it often has a song several times, a few milliseconds
 // apart), synced first and romanized last; then YouTube Music's.
-func lyricsVersions(ctx context.Context, api *ytm.API, s TrackState) ([]LyricsVersion, error) {
-	var out []LyricsVersion
+func Versions(ctx context.Context, api *ytm.API, s Track) ([]Version, error) {
+	var out []Version
 	var lrcErr error
-	tracks := lyricsTracks(ctx, api, s)
-	cjk := tracksCJK(tracks)
+	tracks := names(ctx, api, s)
+	cjk := anyCJK(tracks)
 	if s.Title != "" && s.Artist != "" {
 		// Under each of its names, those in its artist's language first.
 		var recs []lrcRecord
@@ -273,7 +295,7 @@ func lyricsVersions(ctx context.Context, api *ytm.API, s TrackState) ([]LyricsVe
 			recs = append(recs, got...)
 		}
 		seen := map[string]bool{}
-		var synced, plain, roman []LyricsVersion
+		var synced, plain, roman []Version
 		for _, r := range recs {
 			if r.Instrumental || r.SyncedLyrics == "" && r.PlainLyrics == "" {
 				continue
@@ -283,7 +305,7 @@ func lyricsVersions(ctx context.Context, api *ytm.API, s TrackState) ([]LyricsVe
 			}
 			var l *Lyrics
 			if r.SyncedLyrics != "" {
-				if lines := parseLRC(r.SyncedLyrics); len(lines) > 0 {
+				if lines := ParseLRC(r.SyncedLyrics); len(lines) > 0 {
 					l = &Lyrics{Lines: lines, Synced: true, Source: "LRCLIB"}
 				}
 			}
@@ -293,12 +315,12 @@ func lyricsVersions(ctx context.Context, api *ytm.API, s TrackState) ([]LyricsVe
 			if l == nil {
 				continue
 			}
-			sig := lyricsSignature(l)
+			sig := signature(l)
 			if seen[sig] {
 				continue
 			}
 			seen[sig] = true
-			v := LyricsVersion{Lyrics: l, Preview: lyricsPreview(l), Romanized: r.romanized(cjk)}
+			v := Version{Lyrics: l, Preview: preview(l), Romanized: r.romanized(cjk)}
 			switch {
 			case v.Romanized:
 				roman = append(roman, v)
@@ -310,24 +332,24 @@ func lyricsVersions(ctx context.Context, api *ytm.API, s TrackState) ([]LyricsVe
 		}
 		out = append(append(append(out, synced...), plain...), roman...)
 	}
-	if len(out) > maxLyricsVersions-1 {
-		out = out[:maxLyricsVersions-1]
+	if len(out) > maxVersions-1 {
+		out = out[:maxVersions-1]
 	}
 	if l, err := ytmLyrics(ctx, api, s.VideoID); err == nil {
-		out = append(out, LyricsVersion{Lyrics: l, Preview: lyricsPreview(l)})
+		out = append(out, Version{Lyrics: l, Preview: preview(l)})
 	}
 	if len(out) == 0 {
 		if lrcErr != nil {
 			return nil, lrcErr
 		}
-		return nil, errNoLyrics
+		return nil, ErrNotFound
 	}
 	return out, nil
 }
 
-// lyricsSignature is the words of l, without timing, spacing or case: two
+// signature is the words of l, without timing, spacing or case: two
 // versions with the same are the same lyrics.
-func lyricsSignature(l *Lyrics) string {
+func signature(l *Lyrics) string {
 	var b strings.Builder
 	for _, ln := range l.Lines {
 		for _, r := range strings.ToLower(ln.Text) {
@@ -339,9 +361,9 @@ func lyricsSignature(l *Lyrics) string {
 	return b.String()
 }
 
-// lyricsPreview is a line of l that says what it is: the first that isn't
+// preview is a line of l that says what it is: the first that isn't
 // credits ("作词 : …", "Lyrics by …"), cut short.
-func lyricsPreview(l *Lyrics) string {
+func preview(l *Lyrics) string {
 	first := ""
 	for _, ln := range l.Lines {
 		t := strings.TrimSpace(ln.Text)
@@ -367,7 +389,7 @@ func lyricsPreview(l *Lyrics) string {
 func ytmLyrics(ctx context.Context, api *ytm.API, videoID string) (*Lyrics, error) {
 	text, src, err := api.Lyrics(ctx, videoID)
 	if errors.Is(err, ytm.ErrNoLyrics) {
-		return nil, errNoLyrics
+		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err

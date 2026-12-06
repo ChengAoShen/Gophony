@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"image"
 	_ "image/jpeg"
@@ -44,6 +45,11 @@ type TrackState struct {
 	HasPrevious bool    `json:"hasPrevious"`
 	// At is when the page read Position, in Unix milliseconds.
 	At int64 `json:"at"`
+}
+
+// lyricsTrack is the track as its lyrics are looked up by.
+func (t TrackState) lyricsTrack() lyrics.Track {
+	return lyrics.Track{VideoID: t.VideoID, Title: t.Title, Artist: t.Artist, Album: t.Album, Duration: t.Duration}
 }
 
 // Key identifies the track, to tell a new track from a state change: its

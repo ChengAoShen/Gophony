@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"gophony/internal/lyrics"
 	"math"
 	"time"
 
@@ -19,7 +20,7 @@ import (
 type npKey int
 
 type lyricsLoad struct {
-	lyrics  *Lyrics
+	lyrics  *lyrics.Lyrics
 	err     error
 	loading bool
 
@@ -27,8 +28,8 @@ type lyricsLoad struct {
 	// auto is the one chosen for them, chosen the one picked (0 for auto,
 	// else 1 + its index in versions).
 	track           TrackState
-	auto            *Lyrics
-	versions        []LyricsVersion
+	auto            *lyrics.Lyrics
+	versions        []lyrics.Version
 	versionsLoading bool
 	versionsFailed  bool
 	chosen          int
@@ -55,7 +56,7 @@ func (a *nativeApp) lyricsFor(c *ui.Context, s Snapshot) *lyricsLoad {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		lyr, err := fetchLyrics(ctx, a.api, track)
+		lyr, err := lyrics.Fetch(ctx, a.api, track.lyricsTrack())
 		a.update(func() {
 			l.lyrics, l.auto, l.err, l.loading = lyr, lyr, err, false
 			invalidateMini()
@@ -275,8 +276,8 @@ func (a *nativeApp) mediaModeToggle(c *ui.Context, s *scheme) {
 // Now Playing has one, the mini player another.
 type lyricsPane struct {
 	key      string
-	lyr      *Lyrics   // the lyrics laid out
-	lineY    []float32 // where each line sat in the last frame
+	lyr      *lyrics.Lyrics // the lyrics laid out
+	lineY    []float32      // where each line sat in the last frame
 	measured bool
 	tries    int // frames spent measuring the lines, to give up on
 	at       int // the line lit in the last frame
@@ -333,7 +334,7 @@ func lyricsMessage(c *ui.Context, s *scheme, look lyricsLook, msg string) {
 	})
 }
 
-func (a *nativeApp) plainLyrics(c *ui.Context, s *scheme, l *Lyrics, look lyricsLook) {
+func (a *nativeApp) plainLyrics(c *ui.Context, s *scheme, l *lyrics.Lyrics, look lyricsLook) {
 	ui.Scroll(c.Key(fmt.Sprintf("plain:%s:%p", a.p.Snapshot().MetaKey(), l))).Grow(1).Scrollbars(false).Children(func() {
 		ui.Column(c).PaddingY(48).Gap(10).Children(func() {
 			for _, line := range l.Lines {
@@ -348,7 +349,7 @@ func (a *nativeApp) plainLyrics(c *ui.Context, s *scheme, l *Lyrics, look lyrics
 	})
 }
 
-func lyricsSource(c *ui.Context, s *scheme, l *Lyrics) {
+func lyricsSource(c *ui.Context, s *scheme, l *lyrics.Lyrics) {
 	if l.Source != "" {
 		text(c, tr("np.lyrics_from")+l.Source, labelLarge, s.OnSurfaceVariant).MarginTop(32)
 	}
@@ -358,9 +359,9 @@ func lyricsSource(c *ui.Context, s *scheme, l *Lyrics) {
 // line lights as it starts to be sung, the eye being slower than the ear.
 const lyricLead = 0.25
 
-func (a *nativeApp) syncedLyrics(c *ui.Context, s *scheme, snap Snapshot, l *Lyrics, pane *lyricsPane, look lyricsLook) {
+func (a *nativeApp) syncedLyrics(c *ui.Context, s *scheme, snap Snapshot, l *lyrics.Lyrics, pane *lyricsPane, look lyricsLook) {
 	now := snap.Now()
-	cur := l.lineAt(now + lyricLead)
+	cur := l.LineAt(now + lyricLead)
 	key := snap.MetaKey()
 	if pane.key != key || pane.lyr != l {
 		pane.key, pane.lyr, pane.lineY, pane.measured, pane.tries = key, l, nil, false, 0

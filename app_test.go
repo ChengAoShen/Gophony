@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"gophony/internal/config"
+	"gophony/internal/lyrics"
 	"gophony/internal/ytm"
 	"image/png"
 	"os"
@@ -38,7 +39,7 @@ func TestNativeUIInteractions(t *testing.T) {
 			}},
 		}},
 	}}
-	a.lyrics[p.Snapshot().MetaKey()] = &lyricsLoad{lyrics: &Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}}
+	a.lyrics[p.Snapshot().MetaKey()] = &lyricsLoad{lyrics: &lyrics.Lyrics{Lines: sampleLyrics, Synced: true, Source: "LRCLIB"}}
 	a.queue = []QueueItem{{Title: "Neon Avenue", Artist: "The Night Gophers", Duration: "4:04", Selected: true}}
 
 	tt := ui.NewTester(a.view, 960, 620)
