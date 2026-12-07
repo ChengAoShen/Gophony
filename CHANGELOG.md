@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- **Proxy** (Windows): set a proxy of your own in Settings › Network, HTTP or SOCKS5, in place of the system's; it applies after a restart.
+- The menu bar on Windows and Linux stays hidden until you press Alt or F10; its shortcuts work all along.
+
 ## 0.2.0
 
 - **Updates itself**: a new version shows at the foot of the sidebar, in Settings › About and in the app menu; it downloads in the background and runs after a restart.
