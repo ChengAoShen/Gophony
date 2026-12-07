@@ -53,8 +53,13 @@ type nativeApp struct {
 	// The Last.fm API account typed in Settings, before it is saved.
 	lfmKey, lfmSecret string
 	lfmFilled         bool
-	library           []ytm.Item
-	libLoaded         bool
+	// proxy is Settings › Network's field, filled from the settings once.
+	proxy        string
+	proxyFilled  bool
+	proxyInvalid bool
+
+	library   []ytm.Item
+	libLoaded bool
 
 	sheet            string // the side sheet open: "", "queue" or "eq"
 	lastSheet        string // remembers the sheet content while sliding closed
@@ -165,6 +170,10 @@ func (a *nativeApp) open(width, height int) *mygo.Window {
 		MinHeight: 560,
 		StateKey:  "native",
 		Content:   ui.View(a.view),
+		// The app draws its own interface: the menu bar of Windows and
+		// Linux stays out of sight until Alt or F10, and its shortcuts
+		// work all along.
+		AutoHideMenuBar: true,
 	}
 	if isMac {
 		opts.TitleBarStyle = mygo.TitleBarHidden

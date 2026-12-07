@@ -160,6 +160,12 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 				})
 			})
 
+			if proxySupported {
+				settingsSection(c, s, tr("settings.network"), func() {
+					settingsCard(c, s, func() { a.proxySettings(c, s, st, change) })
+				})
+			}
+
 			settingsSection(c, s, tr("settings.about"), func() {
 				settingsCard(c, s, func() {
 					settingRow(c, s, appName+" "+appVersion, func() {
@@ -228,6 +234,46 @@ func (a *nativeApp) lastfmSettings(c *ui.Context, s *scheme, st config.Settings,
 			})
 		})
 	}
+}
+
+// proxySettings is the proxy of the user's own, in place of the system's,
+// which applies once the app starts again (proxy.go).
+func (a *nativeApp) proxySettings(c *ui.Context, s *scheme, st config.Settings, change func(func(*config.Settings))) {
+	if !a.proxyFilled {
+		a.proxy, a.proxyFilled = st.Proxy, true
+	}
+	title := tr("settings.proxy")
+	switch {
+	case a.proxyInvalid:
+		title = tr("settings.proxy_invalid")
+	case st.Proxy != proxyInUse:
+		title = tr("settings.proxy_restart")
+	}
+	settingRow(c, s, title, func() {
+		if st.Proxy != proxyInUse && !a.proxyInvalid {
+			if tonalButton(c, s, nil, tr("settings.restart")).Clicked() {
+				settings.Flush()
+				mygo.App.Relaunch()
+			}
+		}
+	})
+	ui.Column(c).Padding(0, 24, 16, 24).Gap(10).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+				lastfmField(c, s, &a.proxy, "http://127.0.0.1:7890", false)
+			})
+			typed := strings.TrimSpace(a.proxy)
+			if filledButton(c, s, nil, tr("settings.save")).Disabled(typed == st.Proxy).Clicked() {
+				p, err := normalizeProxy(typed)
+				a.proxyInvalid = err != nil
+				if err == nil {
+					a.proxy = p
+					change(func(x *config.Settings) { x.Proxy = p })
+				}
+			}
+		})
+		text(c, tr("settings.proxy_hint"), bodyMedium, s.OnSurfaceVariant)
+	})
 }
 
 // lastfmField is one line of the Last.fm API account.

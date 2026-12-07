@@ -41,6 +41,10 @@ type Settings struct {
 	// "yellow", "cyan" or "green".
 	LyricsColor string `json:"lyricsColor,omitempty"`
 
+	// Proxy is the proxy the app goes through, as scheme://host:port, in
+	// place of the system's: "" for the system's (Windows).
+	Proxy string `json:"proxy,omitempty"`
+
 	// Appearance is "system", "light" or "dark".
 	Appearance string `json:"appearance"`
 	// Language is "auto", "en", "zh-CN", "zh-TW", "ja" or "ko".

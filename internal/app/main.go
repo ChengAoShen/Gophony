@@ -60,6 +60,7 @@ func Main(icon []byte) {
 		log.Println("settings:", err)
 	}
 	settings = config.Load(dir)
+	useProxy(settings.Get().Proxy)
 	lyrics.UserAgent = appName + " " + appVersion + " (" + repoURL + ")"
 	startServices(player)
 	mygo.Bind(&Bridge{p: player})
