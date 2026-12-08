@@ -13,15 +13,18 @@
   <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/github/v/release/ChengAoShen/gophony?style=flat-square&color=E8264A" alt="Release"></a>
   <a href="https://github.com/ChengAoShen/gophony/releases"><img src="https://img.shields.io/github/downloads/ChengAoShen/gophony/total?style=flat-square&color=00ADD8" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-6750A4?style=flat-square" alt="Platforms">
-  <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-MyGo-00ADD8?style=flat-square" alt="Built with MyGo"></a>
-  <a href="https://awesomemygo.dev/apps/gophony"><img src="https://img.shields.io/badge/listed%20in-Awesome%20MyGo-3fd3f5?style=flat-square" alt="Listed in Awesome MyGo"></a>
+  <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Built with Go and MyGo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ChengAoShen/gophony?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/macOS-Apple%20Silicon-1F1F1F?style=for-the-badge&logo=apple" alt="Download for macOS (Apple Silicon)"></a>
-  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/macOS-Intel-1F1F1F?style=for-the-badge&logo=apple" alt="Download for macOS (Intel)"></a>
-  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Windows-0078D4?style=for-the-badge&logo=windows" alt="Download for Windows"></a>
+  <a href="https://awesomemygo.dev/apps/gophony"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/macOS-Apple%20Silicon-1F1F1F?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS (Apple Silicon)"></a>
+  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/macOS-Intel-1F1F1F?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS (Intel)"></a>
+  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
   <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Linux-E95420?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux"></a>
 </p>
 
