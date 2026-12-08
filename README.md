@@ -11,7 +11,6 @@
 
 <p align="center">
   <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/github/v/release/ChengAoShen/gophony?style=flat-square&color=E8264A&label=release" alt="Release"></a>
-  <a href="https://github.com/ChengAoShen/gophony/releases"><img src="https://img.shields.io/github/downloads/ChengAoShen/gophony/total?style=flat-square&color=00ADD8&label=downloads" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-6750A4?style=flat-square" alt="Platforms">
   <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Built with Go and MyGo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ChengAoShen/gophony?style=flat-square" alt="MIT License"></a>
