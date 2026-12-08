@@ -213,6 +213,65 @@ func (a *API) Account() Account {
 	return v
 }
 
+// Channel is one of the channels of the Google account that is signed in:
+// the account itself, and each brand account it manages.
+type Channel struct {
+	Name, Handle, Photo string
+	Selected            bool
+	// SwitchURL is the address that makes the channel the active one.
+	SwitchURL string
+}
+
+// Channels lists the channels the signed-in account can switch between, as
+// YouTube Music's own account menu does.
+func (a *API) Channels(ctx context.Context) ([]Channel, error) {
+	j, err := a.call(ctx, "account/accounts_list", map[string]any{})
+	if err != nil {
+		return nil, err
+	}
+	return parseChannels(j), nil
+}
+
+// parseChannels finds the accountItems of account/accounts_list's answer.
+func parseChannels(j map[string]any) []Channel {
+	var out []Channel
+	var walk func(o any)
+	walk = func(o any) {
+		switch o := o.(type) {
+		case obj:
+			if it, ok := o["accountItem"].(obj); ok {
+				ch := Channel{
+					Name:     runs(it["accountName"]),
+					Handle:   runs(it["channelHandle"]),
+					Photo:    thumb(it["accountPhoto"], 96),
+					Selected: it["isSelected"] == true,
+				}
+				for _, t := range list(it, "serviceEndpoint", "selectActiveIdentityEndpoint", "supportedTokens") {
+					if u := str(t, "accountSigninToken", "signinUrl"); u != "" {
+						ch.SwitchURL = u
+					}
+				}
+				if strings.HasPrefix(ch.SwitchURL, "/") {
+					ch.SwitchURL = "https://music.youtube.com" + ch.SwitchURL
+				}
+				if ch.Name != "" && ch.SwitchURL != "" {
+					out = append(out, ch)
+				}
+				return
+			}
+			for _, v := range o {
+				walk(v)
+			}
+		case []any:
+			for _, v := range o {
+				walk(v)
+			}
+		}
+	}
+	walk(j)
+	return out
+}
+
 // AccountSettings are the settings of the account, on YouTube Music's web
 // player (its Settings), that Gophony shows in its own.
 type AccountSettings struct {

@@ -47,6 +47,8 @@ type nativeApp struct {
 	account   ytm.Account         // who is signed in, for Settings and the drawer
 	acct      ytm.AccountSettings // the account's settings, for Settings; Quality 0 until known
 	acctAsked bool                // asked for them already
+	channels  []ytm.Channel       // the channels of the account, for Settings; asked once
+	chanAsked bool
 	// lib is what the song menus and the playlist dialog keep
 	// (ui_library.go).
 	lib libraryState
@@ -400,6 +402,7 @@ func (a *nativeApp) setLoggedIn(on bool) {
 	}
 	a.loggedIn = on
 	a.acct, a.acctAsked = ytm.AccountSettings{}, false
+	a.channels, a.chanAsked = nil, false
 	a.reset()
 	if a.win != nil {
 		a.win.Invalidate()
@@ -422,6 +425,36 @@ func (a *nativeApp) loadAccountSettings() {
 		}
 		a.win.Update(func() { a.acct = st })
 	}()
+}
+
+// loadChannels asks once for the channels the account can switch between.
+func (a *nativeApp) loadChannels() {
+	if a.chanAsked || !a.loggedIn {
+		return
+	}
+	a.chanAsked = true
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		chs, err := a.api.Channels(ctx)
+		if err != nil {
+			log.Println("channels:", err)
+			return
+		}
+		a.win.Update(func() { a.channels = chs })
+	}()
+}
+
+// switchChannel makes the channel the active one: YouTube's own switch address
+// is opened in the player page, which signs in as the channel and comes back
+// to YouTube Music (see the page's OnDidFinishLoad, which then starts over).
+func (a *nativeApp) switchChannel(ch ytm.Channel) {
+	if ch.Selected || ch.SwitchURL == "" {
+		return
+	}
+	if pg := playerPage(); pg != nil {
+		pg.LoadURL(ch.SwitchURL)
+	}
 }
 
 // setQuality sets the account's audio quality, shown at once.

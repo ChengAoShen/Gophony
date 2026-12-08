@@ -238,6 +238,14 @@ func newPlayerWebView(host *mygo.Window, api *ytm.API) *mygo.WebView {
 			acc := api.Account()
 			mygo.RunOnMain(func() {
 				if native != nil {
+					// Another channel of the same Google account: what was
+					// loaded belongs to the one before.
+					if acc.LoggedIn && native.loggedIn && native.account.Name != "" && (native.account.Name != acc.Name || native.account.Handle != acc.Handle) {
+						native.channels, native.chanAsked = nil, false
+						native.acct, native.acctAsked = ytm.AccountSettings{}, false
+						native.reset()
+						native.win.Invalidate()
+					}
 					native.account = acc
 					native.setLoggedIn(acc.LoggedIn)
 				}

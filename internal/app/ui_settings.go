@@ -45,6 +45,33 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 								signOut()
 							}
 						})
+						// An account with channels: the one used is chosen here.
+						a.loadChannels()
+						if len(a.channels) > 1 {
+							ui.Box(c).Height(1).Background(s.OutlineVariant)
+							ui.Row(c).MinHeight(60).Padding(10, 24).Gap(16).AlignItems(ui.Center).Children(func() {
+								text(c, tr("settings.channel"), titleMedium, s.OnSurface).Grow(1)
+								cur := ""
+								opts := make([]option, 0, len(a.channels))
+								for i, ch := range a.channels {
+									id := fmt.Sprint(i)
+									label := ch.Name
+									if ch.Handle != "" {
+										label += " · " + ch.Handle
+									}
+									if ch.Selected {
+										cur = id
+									}
+									opts = append(opts, option{id, label})
+								}
+								if v, ok := dropdown(c.Key("channel"), s, cur, opts, tr("settings.channel")); ok {
+									var i int
+									if _, err := fmt.Sscan(v, &i); err == nil && i >= 0 && i < len(a.channels) {
+										a.switchChannel(a.channels[i])
+									}
+								}
+							})
+						}
 						// Off by default on YouTube Music: then what was liked in
 						// YouTube's other apps is missing from Liked Songs.
 						a.loadAccountSettings()

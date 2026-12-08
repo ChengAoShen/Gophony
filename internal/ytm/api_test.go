@@ -127,3 +127,29 @@ func mustJSON(t *testing.T, s string) obj {
 	}
 	return j
 }
+
+func TestParseChannels(t *testing.T) {
+	var j map[string]any
+	// The shape of account/accounts_list: accountItems inside sections.
+	if err := json.Unmarshal([]byte(`{"actions":[{"getMultiPageMenuAction":{"menu":{"multiPageMenuRenderer":{"sections":[
+	 {"accountSectionListRenderer":{"contents":[{"accountItemSectionRenderer":{"contents":[
+	  {"accountItem":{"accountName":{"simpleText":"Ann"},"channelHandle":{"runs":[{"text":"@ann"}]},
+	   "accountPhoto":{"thumbnails":[{"url":"https://p/a=s48-c"}]},"isSelected":true,
+	   "serviceEndpoint":{"selectActiveIdentityEndpoint":{"supportedTokens":[{"offlineCacheKeyToken":{"clientCacheKey":"x"}},{"accountSigninToken":{"signinUrl":"/signin?authuser=0&pageid=1&next=a"}}]}}}},
+	  {"accountItem":{"accountName":{"simpleText":"Ann Music"},
+	   "serviceEndpoint":{"selectActiveIdentityEndpoint":{"supportedTokens":[{"accountSigninToken":{"signinUrl":"https://music.youtube.com/signin?authuser=0&pageid=2"}}]}}}},
+	  {"accountItem":{"accountName":{"simpleText":"No way to switch"}}}
+	 ]}}]}}]}}}}]}`), &j); err != nil {
+		t.Fatal(err)
+	}
+	got := parseChannels(j)
+	if len(got) != 2 {
+		t.Fatalf("got %d channels, want 2: %+v", len(got), got)
+	}
+	if !got[0].Selected || got[0].Name != "Ann" || got[0].Handle != "@ann" || got[0].SwitchURL != "https://music.youtube.com/signin?authuser=0&pageid=1&next=a" {
+		t.Errorf("first channel = %+v", got[0])
+	}
+	if got[1].Selected || got[1].SwitchURL != "https://music.youtube.com/signin?authuser=0&pageid=2" {
+		t.Errorf("second channel = %+v", got[1])
+	}
+}

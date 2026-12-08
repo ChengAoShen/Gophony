@@ -432,7 +432,14 @@
         "X-Origin": location.origin,
       };
       const auth = await authorization();
-      if (auth) { headers.Authorization = auth; headers["X-Goog-AuthUser"] = String(cfg.get("SESSION_INDEX") || 0); }
+      if (auth) {
+        headers.Authorization = auth;
+        headers["X-Goog-AuthUser"] = String(cfg.get("SESSION_INDEX") || 0);
+        // On a channel of the account (a brand account) rather than the
+        // account itself: the requests act as that channel.
+        const page = cfg.get("DELEGATED_SESSION_ID");
+        if (page) headers["X-Goog-PageId"] = String(page);
+      }
       const r = await fetch(`/youtubei/v1/${endpoint}?prettyPrint=false`, {
         method: "POST", credentials: "include", headers,
         body: JSON.stringify({ context, ...body }),
