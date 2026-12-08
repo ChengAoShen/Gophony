@@ -10,7 +10,7 @@
 | **Linux** (Fedora / RHEL) | `gophony-*.x86_64.rpm` · `gophony-*.aarch64.rpm` |
 | **Linux** (other) | `gophony-*-linux-amd64.tar.gz` · `gophony-*-linux-arm64.tar.gz` |
 
-`*.delta` and `update-*.json` are what the in-app updater downloads; you don't need them. See the [README](https://github.com/ChengAoShen/gophony#install) for system requirements.
+`*.delta` and `update-*.json` are what the in-app updater downloads; you don't need them. See the [README](https://github.com/ChengAoShen/Gophony#install) for system requirements.
 
 ## What's changed
 

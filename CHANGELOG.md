@@ -16,7 +16,7 @@
 - Up Next lists each song once, not its song and its video.
 - Cmd+W closes the window on macOS; Now Playing shows once in macOS's Now Playing.
 - Shelves no longer take a vertical scroll; library pages refresh when you come back to them.
-- A website: https://chengaoshen.github.io/gophony/
+- A website: https://chengaoshen.github.io/Gophony/
 
 ## 0.1.0
 

@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/github/v/release/ChengAoShen/gophony?style=flat-square&color=E8264A&label=release" alt="Release"></a>
+  <a href="https://github.com/ChengAoShen/Gophony/releases/latest"><img src="https://img.shields.io/github/v/release/ChengAoShen/Gophony?style=flat-square&color=E8264A&label=release" alt="Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-6750A4?style=flat-square" alt="Platforms">
   <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Built with Go and MyGo"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/ChengAoShen/gophony?style=flat-square" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ChengAoShen/Gophony?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a> · <a href="https://chengaoshen.github.io/gophony/">Website</a>
+  English · <a href="README.zh-CN.md">简体中文</a> · <a href="https://chengaoshen.github.io/Gophony/">Website</a>
 </p>
 
 <p align="center">
@@ -119,7 +119,7 @@ On Windows and Linux, `⌘` is `Ctrl` and `⌥` is `Alt`. Hardware media keys al
 
 ## Install
 
-Download the latest build for your platform from [Releases](https://github.com/ChengAoShen/gophony/releases/latest).
+Download the latest build for your platform from [Releases](https://github.com/ChengAoShen/Gophony/releases/latest).
 
 | Platform | Requirements |
 |---|---|
@@ -132,7 +132,7 @@ Download the latest build for your platform from [Releases](https://github.com/C
 Requires only [Go](https://go.dev/dl/) 1.27+ (no cgo, no Node.js):
 
 ```sh
-git clone https://github.com/ChengAoShen/gophony
+git clone https://github.com/ChengAoShen/Gophony
 cd gophony
 go tool mygo dev      # run with live reload
 go tool mygo build    # package for this machine (.app/.dmg, .exe, .deb/.rpm/.tar.gz)

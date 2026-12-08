@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ChengAoShen/gophony/releases/latest"><img src="https://img.shields.io/github/v/release/ChengAoShen/gophony?style=flat-square&color=E8264A&label=release" alt="Release"></a>
+  <a href="https://github.com/ChengAoShen/Gophony/releases/latest"><img src="https://img.shields.io/github/v/release/ChengAoShen/Gophony?style=flat-square&color=E8264A&label=release" alt="Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-6750A4?style=flat-square" alt="Platforms">
   <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Built with Go and MyGo"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/ChengAoShen/gophony?style=flat-square" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ChengAoShen/Gophony?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · 简体中文 · <a href="https://chengaoshen.github.io/gophony/">官网</a>
+  <a href="README.md">English</a> · 简体中文 · <a href="https://chengaoshen.github.io/Gophony/">官网</a>
 </p>
 
 <p align="center">
@@ -119,7 +119,7 @@ Windows 和 Linux 上 `⌘` 为 `Ctrl`，`⌥` 为 `Alt`。键盘媒体键始终
 
 ## 安装
 
-从 [Releases](https://github.com/ChengAoShen/gophony/releases/latest) 下载对应平台版本：
+从 [Releases](https://github.com/ChengAoShen/Gophony/releases/latest) 下载对应平台版本：
 
 | 平台 | 运行依赖 |
 |---|---|
@@ -132,7 +132,7 @@ Windows 和 Linux 上 `⌘` 为 `Ctrl`，`⌥` 为 `Alt`。键盘媒体键始终
 仅需 [Go](https://go.dev/dl/) 1.27+（无 cgo，无 Node.js）：
 
 ```sh
-git clone https://github.com/ChengAoShen/gophony
+git clone https://github.com/ChengAoShen/Gophony
 cd gophony
 go tool mygo dev      # 开发运行（热重载）
 go tool mygo build    # 打包本机安装程序（.app/.dmg、.exe、.deb/.rpm/.tar.gz）
