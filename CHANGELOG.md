@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3
 
 - **Diagnostic log**: the app keeps a log file, with what playback did when a song shows as playing but makes no sound. Settings › About has Copy and Show file, to attach to a bug report.
 

@@ -2,7 +2,7 @@
   "name": "Gophony",
   "slug": "gophony",
   "identifier": "io.github.chengaoshen.gophony",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "license": "MIT",
   "icon": "resources/icon.png",
   "out": "build",
