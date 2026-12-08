@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -201,6 +202,17 @@ func (a *nativeApp) settingsPage(c *ui.Context, s *scheme) {
 							go mygo.Shell.OpenExternal(repoURL)
 						}
 					})
+					if logPath != "" {
+						ui.Box(c).Height(1).Background(s.OutlineVariant)
+						settingRow(c, s, tr("settings.log"), func() {
+							if textButton(c, s, tr("settings.log_copy")).Clicked() {
+								_ = mygo.Clipboard.Write(transfer.TextData(logTail()))
+							}
+							if textButton(c, s, tr("settings.log_show")).Clicked() {
+								go mygo.Shell.ShowItemInFolder(logPath)
+							}
+						})
+					}
 				})
 			})
 		})

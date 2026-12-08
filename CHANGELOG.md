@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Diagnostic log**: the app keeps a log file, with what playback did when a song shows as playing but makes no sound. Settings › About has Copy and Show file, to attach to a bug report.
+
 ## 0.2.2
 
 - **Channels**: a Google account with several channels (brand accounts) can pick which one to use in Settings › Account; the library, likes and history are the chosen channel's.

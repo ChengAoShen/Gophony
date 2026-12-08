@@ -542,6 +542,9 @@ type Bridge struct{ p *Player }
 // Report tells the app the player's state.
 func (b *Bridge) Report(s TrackState) { b.p.report(s) }
 
+// Log records what the page saw of playback: errors, stalls.
+func (b *Bridge) Log(msg string) { pageLog(msg) }
+
 func formatTime(sec float64) string {
 	if sec <= 0 || math.IsNaN(sec) || math.IsInf(sec, 0) {
 		return "0:00"

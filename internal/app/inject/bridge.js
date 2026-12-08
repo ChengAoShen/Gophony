@@ -247,10 +247,44 @@
     } catch (_) {}
   }
 
+  // ---- diagnostics: what playback did, for the app's log -----------------
+  // Playing above is only what was asked for; these say when nothing comes.
+  const logAt = {};
+  function dlog(kind, extra) {
+    const now = Date.now();
+    if (logAt[kind] && now - logAt[kind] < 5000) return;
+    logAt[kind] = now;
+    if (!window.mygo || !window.mygo.call) return;
+    const v = video();
+    const info = { vid: videoId() };
+    if (v) {
+      Object.assign(info, {
+        t: Math.round(v.currentTime), paused: v.paused, ready: v.readyState, net: v.networkState,
+        err: v.error ? v.error.code + ":" + (v.error.message || "") : "",
+        ac: eq ? eq.ctx.state : "-",
+      });
+    }
+    window.mygo.call("Bridge.Log", kind + " " + JSON.stringify(Object.assign(info, extra))).catch(() => {});
+  }
+  function pageError() {
+    const el = $("yt-player-error-message-renderer") || $("ytmusic-player-error") || $(".ytp-error");
+    return ((el && el.offsetParent !== null && el.innerText) || "").trim().slice(0, 200);
+  }
+  let lastT = -1, stuck = 0, lastErr = "";
+  function watchdog() {
+    const v = video();
+    const e = pageError();
+    if (e !== lastErr) { lastErr = e; if (e) dlog("page-error", { text: e }); }
+    if (!v || v.paused || v.ended) { stuck = 0; lastT = -1; return; }
+    if (v.currentTime === lastT) stuck++; else { stuck = 0; lastT = v.currentTime; }
+    if (stuck === 8 || stuck === 30 || stuck === 120) dlog("stuck", { secs: stuck, text: e });
+  }
+
   function watchVideo() {
     const v = video();
     if (!v || v === watched) return;
     watched = v;
+    for (const e of ["error", "stalled", "emptied", "abort"]) v.addEventListener(e, () => dlog(e), { passive: true });
     for (const e of mediaEvents) v.addEventListener(e, schedule, { passive: true });
     v.addEventListener("loadedmetadata", applyVideoQuality, { passive: true });
     applyVideoQuality();
@@ -271,6 +305,7 @@
   setInterval(() => {
     watchVideo();
     watchBar();
+    watchdog();
     const v = video();
     if (v && !v.paused) send(false);
   }, 1000);

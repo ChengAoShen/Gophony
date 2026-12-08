@@ -56,11 +56,13 @@ func Main(icon []byte) {
 	mygo.App.OnSecondInstance(func([]string, string) { showMain() })
 
 	dir, err := mygo.App.Path(mygo.PathUserData)
+	initLog(dir)
 	if err != nil {
 		log.Println("settings:", err)
 	}
 	settings = config.Load(dir)
 	useProxy(settings.Get().Proxy)
+	log.Printf("proxy: custom=%v", settings.Get().Proxy != "")
 	lyrics.UserAgent = appName + " " + appVersion + " (" + repoURL + ")"
 	startServices(player)
 	mygo.Bind(&Bridge{p: player})
