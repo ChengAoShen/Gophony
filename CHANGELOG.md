@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- **Channels**: a Google account with several channels (brand accounts) can pick which one to use in Settings › Account; the library, likes and history are the chosen channel's.
+
 ## 0.2.1
 
 - **Proxy** (Windows): set a proxy of your own in Settings › Network, HTTP or SOCKS5, in place of the system's; it applies after a restart.
