@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
 
 - **Go to the artist**: click the artist's name in the player bar, in Now Playing or under an album's title to open the artist's page.
 - Synced lyrics scroll no further than their first and last lines.
