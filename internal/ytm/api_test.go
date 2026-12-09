@@ -153,3 +153,18 @@ func TestParseChannels(t *testing.T) {
 		t.Errorf("second channel = %+v", got[1])
 	}
 }
+
+// An album's header links its artist.
+func TestParseHeaderArtist(t *testing.T) {
+	var j obj
+	if err := json.Unmarshal([]byte(`{"header":{"musicResponsiveHeaderRenderer":{
+		"title":{"runs":[{"text":"Afterglow"}]},
+		"straplineTextOne":{"runs":[{"text":"The Night Gophers","navigationEndpoint":{"browseEndpoint":{"browseId":"UCgophers"}}}]}
+	}}}`), &j); err != nil {
+		t.Fatal(err)
+	}
+	h := parseHeader(j)
+	if h == nil || h.Strapline != "The Night Gophers" || h.StraplineID != "UCgophers" {
+		t.Fatalf("header %+v", h)
+	}
+}

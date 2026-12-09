@@ -67,7 +67,11 @@ func (a *nativeApp) playerBar(c *ui.Context, s *scheme) {
 						title, artist = tr("player.ad"), "YouTube Music"
 					}
 					text(c, title, titleSmall, s.OnSurface).FontWeight(600).SingleLine().Ellipsis("…")
-					text(c, artist, bodySmall, s.OnSurfaceVariant).SingleLine().Ellipsis("…")
+					if has && !snap.Ad {
+						a.artistLink(c, artist, bodySmall, s.OnSurfaceVariant, snap.ArtistID, "")
+					} else {
+						text(c, artist, bodySmall, s.OnSurfaceVariant).SingleLine().Ellipsis("…")
+					}
 				})
 			})
 			heart := iconHeart

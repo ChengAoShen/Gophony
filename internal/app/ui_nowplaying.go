@@ -242,7 +242,11 @@ func (a *nativeApp) nowPlayingTitle(c *ui.Context, s *scheme, snap Snapshot) {
 			title = tr("player.not_playing")
 		}
 		text(c, title, headlineSmall, s.OnSurface).FontWeight(600).MaxLines(2).Ellipsis("…")
-		text(c, snap.Artist, titleMedium, s.OnSurfaceVariant).SingleLine().Ellipsis("…")
+		id := snap.ArtistID
+		if snap.Ad {
+			id = ""
+		}
+		a.artistLink(c, snap.Artist, titleMedium, s.OnSurfaceVariant, id, "")
 	})
 }
 
@@ -407,6 +411,15 @@ func (a *nativeApp) syncedLyrics(c *ui.Context, s *scheme, snap Snapshot, l *lyr
 		c.After(lyricsResume - c.Now().Sub(pane.userAt) + 10*time.Millisecond)
 	case away && !sc.Scrolling():
 		sc.ScrollTo(0, base, motionLyrics)
+	}
+	// The room either way is far more than the lines need; the user scrolls
+	// only as far as brings the first line, or the last, to the anchor.
+	if pane.measured && len(l.Lines) > 0 {
+		lo := base - pane.lineY[at]
+		hi := base + pane.lineY[len(l.Lines)-1] - pane.lineY[at]
+		if y := min(max(sc.Y, lo), hi); y != sc.Y {
+			sc.Y, pane.lastY = y, y
+		}
 	}
 	offset := anchor - pane.lineY[at]
 	// A seek far away, or the first frame, does not ripple through every

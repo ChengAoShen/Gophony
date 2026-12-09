@@ -96,3 +96,59 @@ func TestLyricsScrollAndResume(t *testing.T) {
 		t.Fatalf("the lyrics did not go back after the user stopped: %v from base", d)
 	}
 }
+
+// The lyrics scroll no further than brings the first line, or the last, to
+// where the sung line stays: past them is nothing to see.
+func TestLyricsScrollStopsAtTheEnds(t *testing.T) {
+	settings = config.New(config.Default())
+	p := testPlayer()
+	player = p
+	a := newNativeApp(p, &ytm.API{})
+	a.nowPlaying = true
+	a.lyrics[p.Snapshot().MetaKey()] = &lyricsLoad{lyrics: &lyrics.Lyrics{Lines: sampleLyrics, Synced: true}}
+	p.snap.Position, p.snap.At, p.snap.Playing = 72, time.Now(), false
+	tt := ui.NewTester(a.view, 1240, 800)
+	for range 12 {
+		tt.Frame()
+		tt.Advance(100 * time.Millisecond)
+	}
+	pane := &a.npLyrics
+	base, at := pane.base, pane.at
+	last := pane.lineY[len(sampleLyrics)-1]
+	for range 10 {
+		tt.Wheel(800, 400, 0, 600)
+		tt.Frame()
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if d, want := pane.scroll.Y-base, last-pane.lineY[at]; d > want+1 {
+		t.Fatalf("scrolled %v down, past the last line at %v", d, want)
+	}
+	for range 20 {
+		tt.Wheel(800, 400, 0, -600)
+		tt.Frame()
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if d, want := pane.scroll.Y-base, -pane.lineY[at]; d < want-1 {
+		t.Fatalf("scrolled %v up, past the first line at %v", d, want)
+	}
+}
+
+// The artist under the title in the player bar opens the artist's page.
+func TestPlayerBarArtistOpensArtist(t *testing.T) {
+	settings = config.New(englishSettings())
+	p := testPlayer()
+	p.snap.ArtistID = "UCgophers"
+	player = p
+	a := newNativeApp(p, &ytm.API{})
+	tt := ui.NewTester(a.view, 1240, 800)
+	tt.Frame()
+	if err := tt.Click("The Night Gophers"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := a.router.Location(); got != "/browse/UCgophers" {
+		t.Fatalf("at %q, want the artist's page", got)
+	}
+}

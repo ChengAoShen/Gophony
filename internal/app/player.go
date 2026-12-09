@@ -30,6 +30,7 @@ type TrackState struct {
 	VideoID     string  `json:"videoId"`
 	Title       string  `json:"title"`
 	Artist      string  `json:"artist"`
+	ArtistID    string  `json:"artistId"` // the artist's page, from the page's player bar
 	Album       string  `json:"album"`
 	Artwork     string  `json:"artwork"`
 	Playing     bool    `json:"playing"`

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Go to the artist**: click the artist's name in the player bar, in Now Playing or under an album's title to open the artist's page.
+- Synced lyrics scroll no further than their first and last lines.
+
 ## 0.2.3
 
 - **Diagnostic log**: the app keeps a log file, with what playback did when a song shows as playing but makes no sound. Settings › About has Copy and Show file, to attach to a bug report.

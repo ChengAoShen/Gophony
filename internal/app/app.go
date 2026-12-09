@@ -617,6 +617,13 @@ func (a *nativeApp) pending(videoID string, cur Snapshot) bool {
 	return true
 }
 
+// openArtist opens the artist page id, out of Now Playing; name, if
+// known, shows in its header while the page loads.
+func (a *nativeApp) openArtist(id, name string) {
+	a.setNowPlaying(false)
+	a.openItem(ytm.Item{BrowseID: id, Title: name, Round: true})
+}
+
 func (a *nativeApp) openItem(it ytm.Item) {
 	if it.Opens() {
 		if it.Thumb != "" || it.Title != "" {

@@ -111,6 +111,16 @@
     return (r && r.getAttribute("like-status")) || "INDIFFERENT";
   }
 
+  // artistId is the channel of the song's (first) artist, as the page's
+  // player bar links it.
+  function artistId() {
+    for (const a of document.querySelectorAll("ytmusic-player-bar .byline a")) {
+      const m = /channel\/(UC[\w-]+)/.exec(a.getAttribute("href") || "");
+      if (m) return m[1];
+    }
+    return "";
+  }
+
   function videoId() {
     try {
       const p = player();
@@ -133,6 +143,7 @@
       videoId: videoId(),
       title,
       artist,
+      artistId: artistId(),
       album: (md && md.album) || "",
       artwork: bestArtwork(md),
       // Playing is what the user asked for; buffering says whether the

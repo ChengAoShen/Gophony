@@ -77,8 +77,10 @@ type Section struct {
 
 // Header is the top of an album, playlist or artist page.
 type Header struct {
-	Title       string
-	Strapline   string // the album's artist
+	Title     string
+	Strapline string // the album's artist
+	// StraplineID is the page of the album's artist, if it links to one.
+	StraplineID string
 	Subtitle    string // "Album • 1987"
 	Second      string // "10 songs • 36 minutes"
 	Description string
@@ -821,6 +823,12 @@ func parseHeader(j obj) *Header {
 			Second:      runs(get(r, "secondSubtitle")),
 			Description: runs(get(r, "description", "musicDescriptionShelfRenderer", "description")),
 			Thumb:       thumb(get(r, "thumbnail"), 544),
+		}
+		for _, run := range list(r, "straplineTextOne", "runs") {
+			if id := str(run, "navigationEndpoint", "browseEndpoint", "browseId"); id != "" {
+				h.StraplineID = id
+				break
+			}
 		}
 		h.Play = endpointJSON(find(get(r, "buttons"), "playNavigationEndpoint"))
 		parseLibraryState(j, r, h)

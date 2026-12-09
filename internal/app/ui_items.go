@@ -292,3 +292,25 @@ func equalizer(c *ui.Context, at ui.Element, col ui.Color) {
 		}
 	})
 }
+
+// artistLink shows an artist's name on one line; with id, the artist's
+// page, a click on the name opens it, underlined under the pointer. name is
+// the artist's own name for the page's header, if label is just that.
+func (a *nativeApp) artistLink(c *ui.Context, label string, ts typeStyle, color ui.Color, id, name string) {
+	if id == "" {
+		text(c, label, ts, color).SingleLine().Ellipsis("…")
+		return
+	}
+	b := ui.ButtonBase(c).AlignSelf(ui.Start).Shrink(1).MinWidth(0).MaxWidthPercent(100).FocusRing(false).
+		Label(label).Tooltip(tr("song.go_artist")).Cursor(ui.CursorPointer)
+	hovered := b.Hovered()
+	b.Children(func() {
+		t := text(c, label, ts, color).SingleLine().Ellipsis("…")
+		if hovered {
+			t.Underline()
+		}
+	})
+	if b.Clicked() {
+		a.openArtist(id, name)
+	}
+}

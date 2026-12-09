@@ -348,7 +348,7 @@ func (a *nativeApp) header(c *ui.Context, s *scheme, h *ytm.Header, page *ytm.Pa
 			}
 			text(c, h.Title, displaySmall, s.OnSurface).FontWeight(500).MaxLines(2).Ellipsis("…")
 			if h.Strapline != "" {
-				text(c, h.Strapline, titleMedium, s.OnSurface).SingleLine().Ellipsis("…")
+				a.artistLink(c, h.Strapline, titleMedium, s.OnSurface, h.StraplineID, h.Strapline)
 			}
 			if h.Second != "" {
 				text(c, h.Second, bodyMedium, s.OnSurfaceVariant).SingleLine().Ellipsis("…")
